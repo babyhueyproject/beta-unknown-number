@@ -168,7 +168,7 @@ const sentPhotoIndices=[];
 // Monetization access is intentionally session-only and never added to the story save.
 const paymentSessionUnlocks=new Set();
 // Cloudflare Worker endpoint. Set this to the deployed Worker URL.
-const PAYMENT_WORKER_URL="https://salah-sambung-payment.babyhuesend.workers.dev";
+const PAYMENT_WORKER_URL="https://salah-sambung-payment.babyhueysend.workers.dev";
 const PAYMENT_SESSION_ID=(()=>{try{return crypto.randomUUID();}catch(e){return "ss-"+Date.now()+"-"+Math.random().toString(36).slice(2);}})();
 let pendingPaymentItem=null;
 let currentViewerPhotoIndex=null;
