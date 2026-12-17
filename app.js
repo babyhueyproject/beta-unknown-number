@@ -167,6 +167,9 @@ let papCount=0,characterNamed=false,rainaKnown=false,blocked=false,rudeCount=0;
 const sentPhotoIndices=[];
 // Monetization access is intentionally session-only and never added to the story save.
 const paymentSessionUnlocks=new Set();
+// Cloudflare Worker endpoint. Set this to the deployed Worker URL.
+const PAYMENT_WORKER_URL="https://salah-sambung-payment.babyhuesend.workers.dev";
+const PAYMENT_SESSION_ID=(()=>{try{return crypto.randomUUID();}catch(e){return "ss-"+Date.now()+"-"+Math.random().toString(36).slice(2);}})();
 let pendingPaymentItem=null;
 let currentViewerPhotoIndex=null;
 // PAP cooldown: one photo per local calendar day, and the next one requires a higher heart level.
@@ -1426,7 +1429,55 @@ $("#photoViewer").addEventListener("contextmenu",e=>{e.preventDefault();exportWa
 $("#photoViewer").addEventListener("click",e=>{if(e.target.id==="photoViewer")closePhoto();});
 $("#paymentClose").addEventListener("click",closePaymentOverlay);
 $("#paymentLayer").addEventListener("click",e=>{if(e.target.id==="paymentLayer")closePaymentOverlay();});
-$("#paymentProofInput").addEventListener("change",e=>{const file=e.target.files&&e.target.files[0];if(!file)return;$("#paymentUploadLabel").textContent=file.name;$("#paymentStatus").textContent="File dipilih. Integrasi OCR belum diaktifkan pada tahap UI ini.";$("#paymentCheckButton").disabled=false;});
-$("#paymentCheckButton").addEventListener("click",()=>{$("#paymentStatus").textContent="OCR belum dihubungkan. Belum ada foto yang dibuka.";});
+let selectedPaymentProof=null;
+$("#paymentProofInput").addEventListener("change",e=>{
+  const file=e.target.files&&e.target.files[0];if(!file)return;
+  if(!/^image\/(png|jpeg|webp)$/.test(file.type)){selectedPaymentProof=null;$("#paymentCheckButton").disabled=true;$("#paymentStatus").textContent="Format file tidak didukung. Gunakan PNG, JPG, atau WEBP.";return;}
+  if(file.size>12*1024*1024){selectedPaymentProof=null;$("#paymentCheckButton").disabled=true;$("#paymentStatus").textContent="Ukuran screenshot maksimal 12 MB.";return;}
+  selectedPaymentProof=file;$("#paymentUploadLabel").textContent=file.name;
+  $("#paymentStatus").textContent="Screenshot siap diperiksa. Tekan tombol periksa pembayaran.";
+  $("#paymentCheckButton").disabled=false;
+});
+async function runPaymentOCR(file){
+  if(!window.Tesseract)throw new Error("Mesin OCR belum termuat. Periksa koneksi internet lalu muat ulang halaman.");
+  const result=await window.Tesseract.recognize(file,"eng",{logger:m=>{
+    if(m.status==="recognizing text")$("#paymentStatus").textContent="Membaca bukti transaksi… "+Math.round((m.progress||0)*100)+"%";
+  }});
+  return (result.data&&result.data.text)||"";
+}
+$("#paymentCheckButton").addEventListener("click",async()=>{
+  if(!selectedPaymentProof||!pendingPaymentItem)return;
+  const button=$("#paymentCheckButton");button.disabled=true;button.textContent="MEMERIKSA…";
+  try{
+    $("#paymentStatus").textContent="Membaca teks pada screenshot…";
+    const ocrText=await runPaymentOCR(selectedPaymentProof);
+    if(!ocrText.trim())throw new Error("Teks bukti tidak terbaca. Coba screenshot yang lebih jelas.");
+    $("#paymentStatus").textContent="Mencocokkan nominal dan status transaksi…";
+    const response=await fetch(PAYMENT_WORKER_URL.replace(/\/$/,"")+"/verify",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ocrText,expectedAmount:pendingPaymentItem.price,photoId:pendingPaymentItem.photoId,sessionId:PAYMENT_SESSION_ID})
+    });
+    let data={};try{data=await response.json();}catch(e){}
+    if(!response.ok||!data.ok)throw new Error(data.message||"Bukti pembayaran belum dapat diverifikasi.");
+    // Unlocks exist only in this page's memory; refreshing the page clears them.
+    paymentSessionUnlocks.add(pendingPaymentItem.photoIndex);
+    const item=pendingPaymentItem;pendingPaymentItem=null;$("#paymentLayer").classList.remove("active");
+    button.textContent="PERIKSA PEMBAYARAN";button.disabled=true;selectedPaymentProof=null;
+    if(item.kind==="regular")renderGallery();
+    if(item.kind==="special"){
+      const bubble=document.querySelector('.rowmsg.photo[data-photo-index="'+SPECIAL_PHOTO_INDEX+'"] .photo-bubble');
+      if(bubble)bubble.classList.remove("special-spoiler");
+      const preview=$("#viewerImage");preview.classList.remove("locked-preview");preview.src=CHARACTER_PHOTOS[SPECIAL_PHOTO_INDEX];
+      currentViewerPhotoIndex=SPECIAL_PHOTO_INDEX;$("#photoViewer").classList.add("active");
+    }else{
+      currentViewerPhotoIndex=item.photoIndex;$("#viewerImage").classList.remove("locked-preview");$("#viewerImage").src=CHARACTER_PHOTOS[item.photoIndex];$("#photoViewer").classList.add("active");
+    }
+    if(blocked)renderGallery();
+    alert(data.message||"Pembayaran cocok. Foto berhasil dibuka untuk sesi ini.");
+  }catch(error){
+    $("#paymentStatus").textContent=error.message||"Pemeriksaan gagal. Coba lagi.";
+    button.disabled=!selectedPaymentProof;
+  }finally{button.textContent="PERIKSA PEMBAYARAN";}
+});
 
 })().catch(err=>{console.error('SALAH SAMBUNG init error:',err);document.body.innerHTML='<div style="padding:24px;color:white;background:#081426;font:16px sans-serif">Gagal memuat bank.json. Pastikan folder proyek di-host melalui server atau GitHub Pages.</div>';});
