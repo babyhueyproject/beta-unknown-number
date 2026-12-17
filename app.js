@@ -385,9 +385,10 @@ function renderGallery(){
     image.addEventListener("dragstart",e=>e.preventDefault());
     if(!owned){image.classList.add("gallery-spoiler");image.loading="lazy";}
     card.append(image);
-    // Thumbnail galeri mengikuti mekanisme asli: tampilkan foto tanpa watermark.
-    // Watermark hanya diterapkan pada file hasil simpan melalui exportWatermarkedPhoto().
-    image.src=src;
+    // Thumbnail galeri selalu berupa hasil render watermark, bukan URL foto asli.
+    makeWatermarkedPhotoData(photoIndex).then(data=>{
+      if(card.isConnected)image.src=data;
+    }).catch(()=>{image.alt="Foto tidak dapat dimuat";});
     if(!owned){const lock=document.createElement("span");lock.className="gallery-lock";lock.setAttribute("aria-hidden","true");lock.innerHTML='<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';card.append(lock);}
     card.addEventListener("click",()=>{
       if(owned)showPhoto(photoIndex);
@@ -407,25 +408,31 @@ function renderGallery(){
   $("#galleryCount").textContent=ownedCount+"/"+CHARACTER_PHOTOS.length;
 }
 
-function showPhoto(i){
+let photoViewerRenderToken=0;
+async function showPhoto(i){
   if(i===SPECIAL_PHOTO_INDEX&&!paymentSessionUnlocks.has(SPECIAL_PHOTO_INDEX)){
     requestSpecialPhotoPurchase();return;
   }
   currentViewerPhotoIndex=i;
+  const token=++photoViewerRenderToken;
   const viewerImage=$("#viewerImage");
   viewerImage.classList.remove("locked-preview");
+  viewerImage.removeAttribute("src");
   viewerImage.draggable=false;
-  // Photo Viewer tetap menampilkan foto asli tanpa watermark.
-  // Watermark hanya ditambahkan saat pemain menyimpan/mengekspor foto.
-  viewerImage.src=CHARACTER_PHOTOS[i];
   $("#photoViewer").classList.add("active");
+  try{
+    const watermarked=await makeWatermarkedPhotoData(i);
+    if(token===photoViewerRenderToken && currentViewerPhotoIndex===i)viewerImage.src=watermarked;
+  }catch(e){
+    if(token===photoViewerRenderToken)alert("Foto belum bisa disiapkan. Coba lagi.");
+  }
 }
 function showProfilePortrait(){
   currentViewerPhotoIndex=null;$("#viewerImage").classList.remove("locked-preview");
   $("#viewerImage").src=CHARACTER_AVATAR_FULL||CHARACTER_AVATAR;
   $("#photoViewer").classList.add("active");
 }
-function closePhoto(){$("#photoViewer").classList.remove("active");$("#viewerImage").classList.remove("locked-preview");$("#viewerImage").removeAttribute("src");currentViewerPhotoIndex=null;}
+function closePhoto(){photoViewerRenderToken++;$("#photoViewer").classList.remove("active");$("#viewerImage").classList.remove("locked-preview");$("#viewerImage").removeAttribute("src");currentViewerPhotoIndex=null;}
 async function makeWatermarkedPhotoData(index){
   const [photoResponse, watermarkResponse]=await Promise.all([
     fetch(CHARACTER_PHOTOS[index]),
