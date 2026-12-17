@@ -1453,10 +1453,15 @@ $("#paymentCheckButton").addEventListener("click",async()=>{
     const ocrText=await runPaymentOCR(selectedPaymentProof);
     if(!ocrText.trim())throw new Error("Teks bukti tidak terbaca. Coba screenshot yang lebih jelas.");
     $("#paymentStatus").textContent="Mencocokkan nominal dan status transaksi…";
-    const response=await fetch(PAYMENT_WORKER_URL.replace(/\/$/,"")+"/verify",{
-      method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({ocrText,expectedAmount:pendingPaymentItem.price,photoId:pendingPaymentItem.photoId,sessionId:PAYMENT_SESSION_ID})
-    });
+    let response;
+    try {
+      response=await fetch(PAYMENT_WORKER_URL.replace(/\/$/,"")+"/verify",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({ocrText,expectedAmount:pendingPaymentItem.price,photoId:pendingPaymentItem.photoId,sessionId:PAYMENT_SESSION_ID})
+      });
+    } catch (networkError) {
+      throw new Error("Tidak dapat terhubung ke Cloudflare Worker. Pastikan Worker sudah di-deploy, URL benar, dan endpoint /health bisa dibuka. Detail: "+(networkError.message||"koneksi/CORS gagal"));
+    }
     let data={};try{data=await response.json();}catch(e){}
     if(!response.ok||!data.ok)throw new Error(data.message||"Bukti pembayaran belum dapat diverifikasi.");
     // Unlocks exist only in this page's memory; refreshing the page clears them.
