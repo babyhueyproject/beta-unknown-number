@@ -1426,7 +1426,16 @@ $("#profileBack").addEventListener("click",closeProfile);
 $("#profileAvatar").addEventListener("click",showProfilePortrait);
 $("#profileAvatar").style.cursor="pointer";
 $("#closeViewer").addEventListener("click",closePhoto);
+document.addEventListener("contextmenu",e=>{
+  if(e.target.closest(".gallery-photo, .photo-bubble, #profileAvatar")){
+    e.preventDefault();
+    e.stopPropagation();
+  }
+},true);
 $("#photoViewer").addEventListener("contextmenu",e=>{e.preventDefault();exportWatermarkedPhoto();});
+document.addEventListener("dragstart",e=>{
+  if(e.target.closest(".gallery-photo, .photo-bubble, #profileAvatar"))e.preventDefault();
+},true);
 $("#photoViewer").addEventListener("click",e=>{if(e.target.id==="photoViewer")closePhoto();});
 $("#paymentClose").addEventListener("click",closePaymentOverlay);
 $("#paymentLayer").addEventListener("click",e=>{if(e.target.id==="paymentLayer")closePaymentOverlay();});
