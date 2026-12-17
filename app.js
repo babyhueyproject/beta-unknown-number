@@ -1357,49 +1357,6 @@ $("#rainaNewsOverlay").addEventListener("click",e=>{
   if(e.target.id==="rainaNewsOverlay")closeRainaNews();
 });
 
-// Load the approved news article from its separate HTML file.
-// The existing overlay, toast timing, close behavior, and notification flow stay intact.
-let rainaNewsExternalLoaded=false;
-let rainaNewsExternalLoading=false;
-async function loadRainaNewsExternal(){
-  if(rainaNewsExternalLoaded || rainaNewsExternalLoading)return;
-  const overlay=$("#rainaNewsOverlay");
-  const currentArticle=overlay?.querySelector(".raina-news-article");
-  if(!overlay || !currentArticle)return;
-  rainaNewsExternalLoading=true;
-  try{
-    const response=await fetch("news/salah-sambung-final-news-2023.html",{cache:"no-cache"});
-    if(!response.ok)throw new Error("HTTP "+response.status);
-    const html=await response.text();
-    const parsed=new DOMParser().parseFromString(html,"text/html");
-    const incoming=parsed.querySelector("article.raina-news-article");
-    if(!incoming)throw new Error("Artikel berita tidak ditemukan");
-    const closeButton=currentArticle.querySelector(".raina-news-close");
-    const replacement=incoming.cloneNode(true);
-    replacement.querySelector(".raina-news-close")?.remove();
-    if(closeButton)replacement.insertBefore(closeButton,replacement.firstChild);
-    replacement.querySelectorAll("img.raina-news-photo").forEach(img=>{
-      const src=img.getAttribute("src")||"";
-      if(src.startsWith("../assets/news/"))img.setAttribute("src",src);
-    });
-    currentArticle.replaceWith(replacement);
-    rainaNewsExternalLoaded=true;
-  }catch(error){
-    console.error("Gagal memuat artikel berita eksternal:",error);
-    const inner=currentArticle.querySelector(".raina-news-article-inner");
-    if(inner && !inner.querySelector(".raina-news-load-error")){
-      const msg=document.createElement("p");
-      msg.className="raina-news-load-error";
-      msg.textContent="Berita belum dapat dimuat. Periksa koneksi atau coba buka kembali.";
-      inner.appendChild(msg);
-    }
-  }finally{
-    rainaNewsExternalLoading=false;
-  }
-}
-loadRainaNewsExternal();
-
-
 const AGE_COOKIE_NAME="ss_age_confirmed";
 function hasAgeConsent(){
   return document.cookie.split(";").some(part=>part.trim()===AGE_COOKIE_NAME+"=yes");
