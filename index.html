@@ -47,9 +47,9 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9d7ff;outline-offse
 .gallery-photo{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;border:1px solid rgba(218,239,255,.2);background:#152943;cursor:pointer}
 .gallery-photo{display:block;width:100%;padding:0;text-align:initial}.gallery-photo img{width:100%;height:100%;object-fit:cover;background:#09182b;user-select:none;-webkit-user-drag:none;transition:filter .2s ease}.gallery-photo.is-locked img.gallery-spoiler{filter:blur(9px) brightness(.62) saturate(.75);transform:scale(1.08)}.gallery-lock{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,13,27,.12);pointer-events:none}.gallery-lock svg{width:32px;height:32px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}.gallery-photo.is-owned{cursor:zoom-in}.gallery-photo.is-locked{cursor:pointer}
 .gallery-stamp,.viewer-stamp{display:none!important}
-.photo-viewer{display:none;position:absolute;inset:0;z-index:30;background:rgba(1,7,16,.96);align-items:center;justify-content:center;padding:18px;flex-direction:column;gap:12px}
+.photo-viewer{display:none;position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;min-height:100svh;z-index:9999;background:rgba(1,7,16,.96);align-items:center;justify-content:center;padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));flex-direction:column;gap:12px;overflow:hidden}
 .photo-viewer.active{display:flex}
-.photo-viewer img{max-width:100%;max-height:78%;width:auto;height:auto;object-fit:contain;border-radius:18px}
+.photo-viewer img{display:block;max-width:100%;max-width:min(100%,calc(100vw - 36px));max-height:calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:auto;height:auto;object-fit:contain;object-position:center;border-radius:18px}
 .photo-viewer img.locked-preview{filter:blur(18px) brightness(.72);user-select:none;-webkit-user-drag:none}
 .photo-viewer button{position:absolute;top:18px;right:18px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:white;font-size:22px}
 .photo-viewer .viewer-stamp{display:none}
