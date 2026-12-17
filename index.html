@@ -45,7 +45,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9d7ff;outline-offse
 .gallery-title{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;margin:14px 0 10px;border-radius:18px;font-weight:700;font-size:13px}
 .gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .gallery-photo{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;border:1px solid rgba(218,239,255,.2);background:#152943;cursor:pointer}
-.gallery-photo img{width:100%;height:100%;object-fit:contain;background:#09182b;user-select:none;-webkit-user-drag:none}
+.gallery-photo{display:block;width:100%;padding:0;text-align:initial}.gallery-photo img{width:100%;height:100%;object-fit:cover;background:#09182b;user-select:none;-webkit-user-drag:none;transition:filter .2s ease}.gallery-photo.is-locked img.gallery-spoiler{filter:blur(9px) brightness(.62) saturate(.75);transform:scale(1.08)}.gallery-lock{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,13,27,.12);pointer-events:none}.gallery-lock svg{width:32px;height:32px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}.gallery-photo.is-owned{cursor:zoom-in}.gallery-photo.is-locked{cursor:pointer}
 .gallery-stamp,.viewer-stamp{display:none!important}
 .photo-viewer{display:none;position:absolute;inset:0;z-index:30;background:rgba(1,7,16,.96);align-items:center;justify-content:center;padding:18px;flex-direction:column;gap:12px}
 .photo-viewer.active{display:flex}
@@ -382,10 +382,6 @@ button svg{
 .payment-check{width:100%;margin-top:10px;min-height:46px;border:1px solid rgba(166,213,255,.28);border-radius:14px;background:linear-gradient(135deg,#287eb9,#19527f);color:white;font-size:12px;font-weight:800;letter-spacing:.04em}
 .payment-check:disabled{opacity:.45;cursor:not-allowed}
 .payment-note{font-size:9px;line-height:1.45;color:#8198b5;margin:11px 3px 0}
-.payment-store{margin:14px 0 10px;padding:13px;border:1px solid rgba(165,210,248,.16);border-radius:17px;background:rgba(225,240,255,.045)}
-.payment-store-title{font-size:12px;font-weight:750;color:#e9f4ff;margin-bottom:5px}
-.payment-store-copy{font-size:10px;line-height:1.45;color:#a9bdd5}
-.payment-store-button{margin-top:10px;width:100%;border:1px solid rgba(155,205,247,.35);border-radius:12px;background:rgba(111,174,230,.15);color:#eaf5ff;padding:11px;font-size:11px;font-weight:750}
 @media(max-height:680px){.payment-card{padding:16px 15px 13px}.payment-qr-wrap{width:min(58%,190px)}.payment-amount{font-size:25px;margin:4px 0 9px}}
 
 </style>
@@ -523,7 +519,6 @@ button svg{
     </div>
     <div class="gallery-title glass"><span><svg class="ui-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="15" height="15" rx="2"/><circle cx="7" cy="7" r="1.3"/><path d="m3.5 14 4.2-4 2.8 2.5 2.2-2 3.8 3.5"/></svg>　Media, Foto & Video</span><span id="galleryCount">0/10</span></div>
     <div class="gallery-grid" id="galleryGrid"></div>
-    <div class="payment-store" id="paymentStore"></div>
   </section>
   <div class="photo-viewer" id="photoViewer">
     <button id="closeViewer" aria-label="Tutup"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button>
@@ -536,7 +531,7 @@ button svg{
       <button class="payment-close" id="paymentClose" type="button" aria-label="Tutup pembayaran">×</button>
       <div class="payment-kicker">SALAH SAMBUNG · RAINA PHOTO UNLOCK</div>
       <h2 class="payment-title" id="paymentTitle">UNLOCK FOTO RAINA</h2>
-      <p class="payment-desc" id="paymentDescription">Selesaikan pembayaran untuk membuka foto pilihan sistem.</p>
+      <p class="payment-desc" id="paymentDescription">Buka foto Raina yang kamu pilih.</p>
       <div class="payment-amount" id="paymentAmount">Rp1.667</div>
       <div class="payment-qr-wrap"><img class="payment-qr" id="paymentQr" src="assets/payment/gopay-qris-static.jpg" alt="QRIS GoPay Merchant"></div>
       <div class="payment-instructions">1. Scan QRIS menggunakan aplikasi pembayaran. <br>2. Masukkan nominal sesuai instruksi di atas. <br>3. Selesaikan pembayaran, lalu unggah bukti transaksi.</div>

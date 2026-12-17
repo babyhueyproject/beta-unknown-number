@@ -312,7 +312,6 @@ function openProfile(){
   $("#profileScreen").classList.add("active");
   $("#profileLastSeen").textContent="Terakhir aktif beberapa saat lalu";
   renderGallery();
-  refreshPaymentStore();
 }
 function closeProfile(){
   $("#profileScreen").classList.remove("active");
@@ -331,13 +330,13 @@ function closeProfile(){
 }
 const REGULAR_PHOTO_PRICES=[1667,1667,1667,1667,1667,1667,1666,1666,1666];
 function paymentFormatRupiah(value){return "Rp"+Number(value).toLocaleString("id-ID");}
-function getOwnedPhotoIndices(){return new Set([...sentPhotoIndices,...paymentSessionUnlocks]);}
+function getOwnedPhotoIndices(){const owned=new Set([...sentPhotoIndices,...paymentSessionUnlocks]);if(!paymentSessionUnlocks.has(SPECIAL_PHOTO_INDEX))owned.delete(SPECIAL_PHOTO_INDEX);return owned;}
 function getMissingRegularPhotoIndices(){const owned=getOwnedPhotoIndices();return CHARACTER_PHOTOS.map((_,i)=>i).filter(i=>i!==SPECIAL_PHOTO_INDEX&&!owned.has(i));}
 function openPaymentOverlay(item){
   const layer=$("#paymentLayer");if(!layer)return;
   pendingPaymentItem=item;
   $("#paymentTitle").textContent=item.kind==="special"?"UNLOCK SPECIAL MOMENT":"UNLOCK FOTO RAINA";
-  $("#paymentDescription").textContent=item.kind==="special"?"Buka momen spesial Raina yang masih terkunci.":"Sistem memilih satu foto reguler yang belum kamu miliki.";
+  $("#paymentDescription").textContent=item.kind==="special"?"Buka momen spesial Raina.":"Buka foto Raina yang kamu pilih.";
   $("#paymentAmount").textContent=paymentFormatRupiah(item.price);
   $("#paymentProofInput").value="";$("#paymentUploadLabel").textContent="Pilih screenshot bukti pembayaran";
   $("#paymentStatus").textContent="Bukti pembayaran akan diperiksa sebelum foto dibuka.";
@@ -352,22 +351,30 @@ function closePaymentOverlay(){
     $("#photoViewer").classList.add("active");
   }
 }
-function chooseRandomMissingPhoto(){const missing=getMissingRegularPhotoIndices();if(!missing.length)return null;const index=missing[Math.floor(Math.random()*missing.length)];return {kind:"regular",photoIndex:index,photoId:CHARACTER_PHOTOS[index].split("/").pop().replace(/\.[^.]+$/, ""),price:REGULAR_PHOTO_PRICES[index]||1666};}
-function requestRegularPhotoPurchase(){const item=chooseRandomMissingPhoto();if(!item){alert("Semua foto reguler sudah kamu miliki.");return;}openPaymentOverlay(item);}
+function requestRegularPhotoPurchase(photoIndex){if(!Number.isInteger(photoIndex))return;const missing=getMissingRegularPhotoIndices();if(!missing.includes(photoIndex))return;openPaymentOverlay({kind:"regular",photoIndex,photoId:CHARACTER_PHOTOS[photoIndex].split("/").pop().replace(/\.[^.]+$/, ""),price:REGULAR_PHOTO_PRICES[photoIndex]||1666});}
 function requestSpecialPhotoPurchase(){if(paymentSessionUnlocks.has(SPECIAL_PHOTO_INDEX)){showPhoto(SPECIAL_PHOTO_INDEX);return;}openPaymentOverlay({kind:"special",photoIndex:SPECIAL_PHOTO_INDEX,photoId:"99_special-moment",price:15000});}
-window.openRainaPayment=(kind="regular")=>kind==="special"?requestSpecialPhotoPurchase():requestRegularPhotoPurchase();
-function refreshPaymentStore(){const host=$("#paymentStore");if(!host)return;const missing=getMissingRegularPhotoIndices();host.innerHTML="";const title=document.createElement("div");title.className="payment-store-title";title.textContent="Foto Raina lainnya";const copy=document.createElement("div");copy.className="payment-store-copy";copy.textContent=missing.length?missing.length+" foto reguler belum kamu miliki. Sistem akan memilih satu foto secara acak setiap pembelian.":"Semua foto reguler sudah kamu miliki.";const btn=document.createElement("button");btn.className="payment-store-button";btn.type="button";btn.textContent=missing.length?"BELI 1 FOTO REGULER":"FOTO REGULER LENGKAP";btn.disabled=!missing.length;btn.addEventListener("click",requestRegularPhotoPurchase);host.append(title,copy,btn);}
+window.openRainaPayment=(kind="regular",photoIndex)=>kind==="special"?requestSpecialPhotoPurchase():requestRegularPhotoPurchase(photoIndex);
 
 function renderGallery(){
   const grid=$("#galleryGrid");grid.innerHTML="";
-  sentPhotoIndices.forEach((photoIndex,order)=>{
-    const card=document.createElement("div");card.className="gallery-photo";
-    const image=document.createElement("img");image.src=CHARACTER_PHOTOS[photoIndex];image.alt="Foto Raina "+(order+1);
-    const lockedSpecial=photoIndex===SPECIAL_PHOTO_INDEX&&!paymentSessionUnlocks.has(SPECIAL_PHOTO_INDEX);
-    if(lockedSpecial){image.classList.add("special-spoiler");image.style.filter="blur(13px) brightness(.72)";}
-    card.append(image);card.addEventListener("click",()=>lockedSpecial?requestSpecialPhotoPurchase():showPhoto(photoIndex));grid.append(card);
+  CHARACTER_PHOTOS.forEach((src,photoIndex)=>{
+    const isSpecial=photoIndex===SPECIAL_PHOTO_INDEX;
+    const owned=isSpecial?paymentSessionUnlocks.has(photoIndex):getOwnedPhotoIndices().has(photoIndex);
+    const card=document.createElement("button");card.type="button";card.className="gallery-photo"+(owned?" is-owned":" is-locked");
+    card.setAttribute("aria-label",owned?"Buka foto Raina "+(photoIndex+1):"Unlock foto Raina "+(photoIndex+1));
+    const image=document.createElement("img");image.src=src;image.alt=owned?"Foto Raina "+(photoIndex+1):"Foto Raina terkunci";
+    if(!owned){image.classList.add("gallery-spoiler");image.loading="lazy";}
+    card.append(image);
+    if(!owned){const lock=document.createElement("span");lock.className="gallery-lock";lock.setAttribute("aria-hidden","true");lock.innerHTML='<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';card.append(lock);}
+    card.addEventListener("click",()=>{
+      if(owned)showPhoto(photoIndex);
+      else if(isSpecial)requestSpecialPhotoPurchase();
+      else requestRegularPhotoPurchase(photoIndex);
+    });
+    grid.append(card);
   });
-  $("#galleryCount").textContent=sentPhotoIndices.filter(i=>i!==SPECIAL_PHOTO_INDEX||paymentSessionUnlocks.has(SPECIAL_PHOTO_INDEX)).length+"/10";
+  const ownedCount=CHARACTER_PHOTOS.filter((_,i)=>i===SPECIAL_PHOTO_INDEX?paymentSessionUnlocks.has(i):getOwnedPhotoIndices().has(i)).length;
+  $("#galleryCount").textContent=ownedCount+"/"+CHARACTER_PHOTOS.length;
 }
 function showPhoto(i){
   if(i===SPECIAL_PHOTO_INDEX&&!paymentSessionUnlocks.has(SPECIAL_PHOTO_INDEX)){
@@ -385,32 +392,26 @@ function showProfilePortrait(){
 }
 function closePhoto(){$("#photoViewer").classList.remove("active");$("#viewerImage").classList.remove("locked-preview");currentViewerPhotoIndex=null;}
 async function makeWatermarkedPhotoData(index){
-  const response=await fetch(CHARACTER_PHOTOS[index]);if(!response.ok)throw new Error("Foto tidak dapat dimuat");
-  const blob=await response.blob();const bitmap=await createImageBitmap(blob);
+  const [photoResponse, watermarkResponse]=await Promise.all([
+    fetch(CHARACTER_PHOTOS[index]),
+    fetch("assets/watermark/IG-hanya-raina.webp")
+  ]);
+  if(!photoResponse.ok)throw new Error("Foto tidak dapat dimuat");
+  if(!watermarkResponse.ok)throw new Error("Aset watermark tidak dapat dimuat");
+  const [photoBlob, watermarkBlob]=await Promise.all([photoResponse.blob(),watermarkResponse.blob()]);
+  const [bitmap, watermark]=await Promise.all([createImageBitmap(photoBlob),createImageBitmap(watermarkBlob)]);
   const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
   const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);
-  const size=Math.max(24,Math.round(canvas.width*.046));
-  const watermark="IG @hanya.raina";
-  ctx.save();
-  ctx.translate(canvas.width*.055,canvas.height*.91);
-  ctx.rotate(-.045);
-  ctx.font=`800 ${size}px "Comic Sans MS", "Segoe Print", "Bradley Hand", cursive`;
-  ctx.fillStyle="#ff5ca8";
-  ctx.textBaseline="alphabetic";
-  // Tiny glyph variations create an organic marker-written feel.
-  let cursor=0;
-  [...watermark].forEach((char,i)=>{
-    const wobble=Math.sin(i*1.73)*size*.035;
-    const tilt=Math.cos(i*1.19)*.035;
-    ctx.save();
-    ctx.translate(cursor,wobble);
-    ctx.rotate(tilt);
-    ctx.fillText(char,0,0);
-    ctx.restore();
-    cursor+=ctx.measureText(char).width+(char===" "?size*.12:size*.012);
-  });
-  ctx.restore();
-  return canvas.toDataURL("image/jpeg",.94);
+  // Gunakan artwork watermark asli, bukan font atau teks yang dirender browser.
+  // Crop hanya area transparan di sekeliling artwork; bentuk huruf dan warna tidak diubah.
+  const sx=191, sy=0, sw=1664, sh=520;
+  const markWidth=canvas.width*.68;
+  const markHeight=markWidth*(sh/sw);
+  const x=canvas.width*.06;
+  const y=canvas.height-markHeight-canvas.height*.045;
+  ctx.drawImage(watermark,sx,sy,sw,sh,x,y,markWidth,markHeight);
+  bitmap.close();watermark.close();
+  return canvas.toDataURL("image/jpeg",.95);
 }
 async function openWatermarkedPhotoTab(){
   if(!Number.isInteger(currentViewerPhotoIndex))return;
