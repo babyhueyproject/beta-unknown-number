@@ -394,20 +394,20 @@ function closePhoto(){$("#photoViewer").classList.remove("active");$("#viewerIma
 async function makeWatermarkedPhotoData(index){
   const [photoResponse, watermarkResponse]=await Promise.all([
     fetch(CHARACTER_PHOTOS[index]),
-    fetch("assets/watermark/IG-hanya-raina.webp")
+    fetch("assets/watermark/IG-hanya-raina.png")
   ]);
   if(!photoResponse.ok)throw new Error("Foto tidak dapat dimuat");
-  if(!watermarkResponse.ok)throw new Error("Aset watermark tidak dapat dimuat");
+  if(!watermarkResponse.ok)throw new Error("Aset watermark PNG tidak dapat dimuat");
   const [photoBlob, watermarkBlob]=await Promise.all([photoResponse.blob(),watermarkResponse.blob()]);
   const [bitmap, watermark]=await Promise.all([createImageBitmap(photoBlob),createImageBitmap(watermarkBlob)]);
   const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
   const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);
-  // Gunakan artwork watermark asli, bukan font atau teks yang dirender browser.
-  // Crop hanya area transparan di sekeliling artwork; bentuk huruf dan warna tidak diubah.
+  // Gunakan artwork PNG transparan asli; tidak merender ulang teks/font.
+  // Skala diperkecil agar watermark tetap terbaca tetapi tidak mendominasi foto.
   const sx=191, sy=0, sw=1664, sh=520;
-  const markWidth=canvas.width*.68;
+  const markWidth=canvas.width*.36;
   const markHeight=markWidth*(sh/sw);
-  const x=canvas.width*.06;
+  const x=canvas.width*.055;
   const y=canvas.height-markHeight-canvas.height*.045;
   ctx.drawImage(watermark,sx,sy,sw,sh,x,y,markWidth,markHeight);
   bitmap.close();watermark.close();
