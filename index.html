@@ -384,6 +384,16 @@ button svg{
 .payment-note{font-size:9px;line-height:1.45;color:#8198b5;margin:11px 3px 0}
 @media(max-height:680px){.payment-card{padding:16px 15px 13px}.payment-qr-wrap{width:min(58%,190px)}.payment-amount{font-size:25px;margin:4px 0 9px}}
 
+/* Galeri: cegah menu simpan gambar, drag, seleksi, dan long-press native. */
+.gallery-grid,.gallery-photo,.gallery-photo img,.photo-viewer,.photo-viewer img{
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-user-drag:none;
+  user-drag:none;
+  touch-action:pan-y;
+}
+.gallery-photo img{pointer-events:none}
 </style>
 </head>
 <body>
@@ -608,7 +618,7 @@ button svg{
 
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" crossorigin="anonymous"></script>
-<script src="app.js?v=0.8.16-agegate"></script>
+<script src="app.js?v=0.8.17-gallery-protection"></script>
 
 </body>
 </html>

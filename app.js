@@ -105,6 +105,15 @@ const rules=[
 ];
 const stop=new Set("aku kamu dia mereka kita kami ini itu dan atau yang di ke dari untuk dengan kalau ketika karena tapi jadi aja ya sih deh dong kan kok apa siapa bagaimana kenapa dimana kapan pernah sedang lagi sudah belum masih bukan tidak iya nggak enggak ga nya tuh lah pun".split(" "));
 function norm(s){return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}\s'-]/gu," ").replace(/\s+/g," ").trim();}
+
+// Kata umum, sapaan, permintaan foto, dan respons singkat tidak boleh menjadi nama pemain.
+const BUILTIN_NAME_STOP_WORDS=new Set(("pap hai halo hello hi hey helo oke ok okay sip siap iya ya yoi nggak enggak gak ga tidak bukan bisa boleh mau dong deh sih aja saja nih tuh kok lo lu kamu aku saya gue gua gw kita kami dia mereka siapa apa kenapa bagaimana kapan dimana makasih thanks hehe haha hahaha wkwk lol bro sis kak mas mba mbak bang om tante sayang beb foto gambar selfie kirim minta tolong plis").split(" "));
+function isValidPlayerName(value){
+  const candidate=norm(String(value||""));
+  if(!candidate || candidate.length<2 || candidate.length>32 || /\s/.test(candidate))return false;
+  if(BUILTIN_NAME_STOP_WORDS.has(candidate))return false;
+  return /^[\p{L}][\p{L}'-]*$/u.test(candidate);
+}
 function tokens(s){return norm(s).split(" ").filter(w=>w.length>2&&!stop.has(w));}
 function pick(arr,key){let fresh=arr.filter(x=>!state.recent.includes(key+"|"+x));let v=(fresh.length?fresh:arr)[Math.floor(Math.random()*(fresh.length?fresh:arr).length)];state.recent.push(key+"|"+v);if(state.recent.length>30)state.recent.shift();return v;}
 function topicsFor(ws){return Object.entries(story.topics).filter(([k,t])=>ws.some(w=>t.w.includes(w))).map(([k])=>k);}
@@ -113,7 +122,10 @@ function learn(text){
   ws.forEach(w=>state.words.set(w,(state.words.get(w)||0)+1));
   ws.forEach((a,i)=>{if(!state.links.has(a))state.links.set(a,new Map());for(let j=Math.max(0,i-3);j<=Math.min(ws.length-1,i+3);j++){if(i!==j){let m=state.links.get(a),b=ws[j];m.set(b,(m.get(b)||0)+1);}}});
   topics.forEach(t=>state.topics.set(t,(state.topics.get(t)||0)+1));
-  if(/\b(nama aku|namaku|aku bernama|panggil aku)\b/.test(norm(text))){let m=text.match(/(?:nama aku|namaku|aku bernama|panggil aku)\s+([A-Za-zÀ-ÿ'-]+)/i);if(m)state.playerName=m[1];}
+  if(!state.playerName){
+    const explicitName=text.match(/(?:nama aku|nama saya|namaku|nam saya|aku bernama|saya bernama|panggil aku|panggil saya|nama gue|nama gua|nama gw|gue namanya|gua namanya|gw namanya)\s+([\p{L}][\p{L}'-]{1,31})/iu);
+    if(explicitName && isValidPlayerName(explicitName[1]))state.playerName=explicitName[1];
+  }
   if(text.length>12)state.relationshipScore++;
   if(/\?/.test(text))state.relationshipScore++;
   if(text.length>35)state.comfort++;
@@ -366,35 +378,61 @@ function renderGallery(){
     const owned=isSpecial?paymentSessionUnlocks.has(photoIndex):getOwnedPhotoIndices().has(photoIndex);
     const card=document.createElement("button");card.type="button";card.className="gallery-photo"+(owned?" is-owned":" is-locked");
     card.setAttribute("aria-label",owned?"Buka foto Raina "+(photoIndex+1):"Unlock foto Raina "+(photoIndex+1));
-    const image=document.createElement("img");image.src=src;image.alt=owned?"Foto Raina "+(photoIndex+1):"Foto Raina terkunci";
+    card.dataset.photoIndex=String(photoIndex);
+    const image=document.createElement("img");image.alt=owned?"Foto Raina "+(photoIndex+1):"Foto Raina terkunci";
+    image.draggable=false;image.setAttribute("aria-hidden","true");
+    image.addEventListener("contextmenu",e=>e.preventDefault());
+    image.addEventListener("dragstart",e=>e.preventDefault());
     if(!owned){image.classList.add("gallery-spoiler");image.loading="lazy";}
     card.append(image);
+    // Thumbnail galeri selalu berupa hasil render watermark, bukan URL foto asli.
+    makeWatermarkedPhotoData(photoIndex).then(data=>{
+      if(card.isConnected)image.src=data;
+    }).catch(()=>{image.alt="Foto tidak dapat dimuat";});
     if(!owned){const lock=document.createElement("span");lock.className="gallery-lock";lock.setAttribute("aria-hidden","true");lock.innerHTML='<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';card.append(lock);}
     card.addEventListener("click",()=>{
       if(owned)showPhoto(photoIndex);
       else if(isSpecial)requestSpecialPhotoPurchase();
       else requestRegularPhotoPurchase(photoIndex);
     });
+    // Klik kanan/tekan lama pada foto terbuka diarahkan ke viewer ber-watermark.
+    card.addEventListener("contextmenu",e=>{
+      e.preventDefault();e.stopPropagation();
+      if(owned)showPhoto(photoIndex);
+    });
+    card.addEventListener("dragstart",e=>e.preventDefault());
+    card.addEventListener("selectstart",e=>e.preventDefault());
     grid.append(card);
   });
   const ownedCount=CHARACTER_PHOTOS.filter((_,i)=>i===SPECIAL_PHOTO_INDEX?paymentSessionUnlocks.has(i):getOwnedPhotoIndices().has(i)).length;
   $("#galleryCount").textContent=ownedCount+"/"+CHARACTER_PHOTOS.length;
 }
-function showPhoto(i){
+
+let photoViewerRenderToken=0;
+async function showPhoto(i){
   if(i===SPECIAL_PHOTO_INDEX&&!paymentSessionUnlocks.has(SPECIAL_PHOTO_INDEX)){
     requestSpecialPhotoPurchase();return;
   }
   currentViewerPhotoIndex=i;
-  $("#viewerImage").classList.remove("locked-preview");
-  $("#viewerImage").src=CHARACTER_PHOTOS[i];
+  const token=++photoViewerRenderToken;
+  const viewerImage=$("#viewerImage");
+  viewerImage.classList.remove("locked-preview");
+  viewerImage.removeAttribute("src");
+  viewerImage.draggable=false;
   $("#photoViewer").classList.add("active");
+  try{
+    const watermarked=await makeWatermarkedPhotoData(i);
+    if(token===photoViewerRenderToken && currentViewerPhotoIndex===i)viewerImage.src=watermarked;
+  }catch(e){
+    if(token===photoViewerRenderToken)alert("Foto belum bisa disiapkan. Coba lagi.");
+  }
 }
 function showProfilePortrait(){
   currentViewerPhotoIndex=null;$("#viewerImage").classList.remove("locked-preview");
   $("#viewerImage").src=CHARACTER_AVATAR_FULL||CHARACTER_AVATAR;
   $("#photoViewer").classList.add("active");
 }
-function closePhoto(){$("#photoViewer").classList.remove("active");$("#viewerImage").classList.remove("locked-preview");currentViewerPhotoIndex=null;}
+function closePhoto(){photoViewerRenderToken++;$("#photoViewer").classList.remove("active");$("#viewerImage").classList.remove("locked-preview");$("#viewerImage").removeAttribute("src");currentViewerPhotoIndex=null;}
 async function makeWatermarkedPhotoData(index){
   const [photoResponse, watermarkResponse]=await Promise.all([
     fetch(CHARACTER_PHOTOS[index]),
@@ -615,22 +653,26 @@ function respondCore(text){
   // jalur percakapan normal. rudeCount tetap tersimpan dan hanya bertambah
   // ketika rudePattern mendeteksi pesan kasar berikutnya.
   const {ws,topics}=learn(text);
-  const nameStopWords = new Set((slangLexicon.nameSafety?.neverTreatAsName||[]).map(word=>norm(word)));
+  const nameStopWords = new Set(BUILTIN_NAME_STOP_WORDS);
   (slangLexicon.nameSafety?.neverTreatAsName||[]).forEach(word=>nameStopWords.add(norm(word)));
   const nameCandidates = [];
-  const namePattern = /(?:nama aku|nama saya|namaku|nam saya|aku bernama|saya bernama|panggil aku|panggil saya|gue namanya|gw namanya|aku namanya|saya namanya|\baku|\bsaya|\bgue|\bgua|\bgw)\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]{1,})/gi;
+  // Bentuk eksplisit "nama gue Fahmi" boleh memakai kapitalisasi apa pun.
+  const explicitNamePattern = /(?:nama aku|nama saya|namaku|nam saya|aku bernama|saya bernama|panggil aku|panggil saya|nama gue|nama gua|nama gw|gue namanya|gua namanya|gw namanya)\s+([\p{L}][\p{L}'-]{1,31})/giu;
   let nameHit;
-  while((nameHit=namePattern.exec(text))!==null){
+  while((nameHit=explicitNamePattern.exec(text))!==null){
     const candidate=nameHit[1];
-    if(!nameStopWords.has(norm(candidate)))nameCandidates.push(candidate);
+    if(isValidPlayerName(candidate) && !nameStopWords.has(norm(candidate)))nameCandidates.push(candidate);
   }
-  if(!state.playerName && state.turn<=4){
-    // Satu kata berdiri sendiri hanya dianggap nama jika bukan sapaan atau respons umum.
-    // Kata ambigu seperti "Hai", "Halo", "Iya", dan "Oke" tidak boleh mengubah identitas pemain.
-    const standalone=text.trim().match(/^([A-ZÀ-Ý][a-zà-ÿ'-]{2,})[.! ]*$/);
-    if(standalone && !nameStopWords.has(norm(standalone[1])))nameCandidates.push(standalone[1]);
+  // "Gue Fahmi" hanya dikenali jika kandidat ditulis seperti nama diri.
+  if(!nameCandidates.length && !state.playerName && state.turn<=4){
+    const pronounName=text.trim().match(/^(?:aku|saya|gue|gua|gw)\s+([A-ZÀ-Ý][a-zà-ÿ'-]{1,31})[.! ]*$/u);
+    if(pronounName && isValidPlayerName(pronounName[1]) && !nameStopWords.has(norm(pronounName[1])))nameCandidates.push(pronounName[1]);
   }
-  const nameMatch=nameCandidates.length? [null,nameCandidates[nameCandidates.length-1]]:null;
+  if(!nameCandidates.length && !state.playerName && state.turn<=4){
+    const standalone=text.trim().match(/^([A-ZÀ-Ý][a-zà-ÿ'-]{2,31})[.! ]*$/u);
+    if(standalone && isValidPlayerName(standalone[1]) && !nameStopWords.has(norm(standalone[1])))nameCandidates.push(standalone[1]);
+  }
+  const nameMatch=nameCandidates.length?[null,nameCandidates[nameCandidates.length-1]]:null;
   if(!characterNamed && nameMatch){
     const playerName=nameMatch[1];
     revealCharacterProfile();
@@ -1426,7 +1468,12 @@ $("#profileBack").addEventListener("click",closeProfile);
 $("#profileAvatar").addEventListener("click",showProfilePortrait);
 $("#profileAvatar").style.cursor="pointer";
 $("#closeViewer").addEventListener("click",closePhoto);
-$("#photoViewer").addEventListener("contextmenu",e=>{e.preventDefault();exportWatermarkedPhoto();});
+$("#photoViewer").addEventListener("contextmenu",e=>{e.preventDefault();if(Number.isInteger(currentViewerPhotoIndex))exportWatermarkedPhoto();});
+$("#photoViewer").addEventListener("dragstart",e=>e.preventDefault());
+$("#photoViewer").addEventListener("selectstart",e=>e.preventDefault());
+$("#galleryGrid").addEventListener("contextmenu",e=>e.preventDefault());
+$("#galleryGrid").addEventListener("dragstart",e=>e.preventDefault());
+$("#galleryGrid").addEventListener("selectstart",e=>e.preventDefault());
 $("#photoViewer").addEventListener("click",e=>{if(e.target.id==="photoViewer")closePhoto();});
 $("#paymentClose").addEventListener("click",closePaymentOverlay);
 $("#paymentLayer").addEventListener("click",e=>{if(e.target.id==="paymentLayer")closePaymentOverlay();});
@@ -1473,10 +1520,9 @@ $("#paymentCheckButton").addEventListener("click",async()=>{
     if(item.kind==="special"){
       const bubble=document.querySelector('.rowmsg.photo[data-photo-index="'+SPECIAL_PHOTO_INDEX+'"] .photo-bubble');
       if(bubble)bubble.classList.remove("special-spoiler");
-      const preview=$("#viewerImage");preview.classList.remove("locked-preview");preview.src=CHARACTER_PHOTOS[SPECIAL_PHOTO_INDEX];
-      currentViewerPhotoIndex=SPECIAL_PHOTO_INDEX;$("#photoViewer").classList.add("active");
+      showPhoto(SPECIAL_PHOTO_INDEX);
     }else{
-      currentViewerPhotoIndex=item.photoIndex;$("#viewerImage").classList.remove("locked-preview");$("#viewerImage").src=CHARACTER_PHOTOS[item.photoIndex];$("#photoViewer").classList.add("active");
+      showPhoto(item.photoIndex);
     }
     if(blocked)renderGallery();
     alert(data.message||"Pembayaran cocok. Foto berhasil dibuka untuk sesi ini.");
