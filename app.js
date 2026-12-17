@@ -365,8 +365,10 @@ function renderGallery(){
     const isSpecial=photoIndex===SPECIAL_PHOTO_INDEX;
     const owned=isSpecial?paymentSessionUnlocks.has(photoIndex):getOwnedPhotoIndices().has(photoIndex);
     const card=document.createElement("button");card.type="button";card.className="gallery-photo"+(owned?" is-owned":" is-locked");
+    card.addEventListener("contextmenu",e=>e.preventDefault());
+    card.addEventListener("dragstart",e=>e.preventDefault());
     card.setAttribute("aria-label",owned?"Buka foto Raina "+(photoIndex+1):"Unlock foto Raina "+(photoIndex+1));
-    const image=document.createElement("img");image.src=src;image.alt=owned?"Foto Raina "+(photoIndex+1):"Foto Raina terkunci";
+    const image=document.createElement("img");image.src=src;image.draggable=false;image.addEventListener("contextmenu",e=>e.preventDefault());image.addEventListener("dragstart",e=>e.preventDefault());image.alt=owned?"Foto Raina "+(photoIndex+1):"Foto Raina terkunci";
     if(!owned){image.classList.add("gallery-spoiler");image.loading="lazy";}
     card.append(image);
     if(!owned){const lock=document.createElement("span");lock.className="gallery-lock";lock.setAttribute("aria-hidden","true");lock.innerHTML='<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';card.append(lock);}
@@ -386,7 +388,7 @@ function showPhoto(i){
   }
   currentViewerPhotoIndex=i;
   $("#viewerImage").classList.remove("locked-preview");
-  $("#viewerImage").src=CHARACTER_PHOTOS[i];
+  $("#viewerImage").src=CHARACTER_PHOTOS[i];$("#viewerImage").draggable=false;
   $("#photoViewer").classList.add("active");
 }
 function showProfilePortrait(){
@@ -1426,16 +1428,8 @@ $("#profileBack").addEventListener("click",closeProfile);
 $("#profileAvatar").addEventListener("click",showProfilePortrait);
 $("#profileAvatar").style.cursor="pointer";
 $("#closeViewer").addEventListener("click",closePhoto);
-document.addEventListener("contextmenu",e=>{
-  if(e.target.closest(".gallery-photo, .photo-bubble, #profileAvatar")){
-    e.preventDefault();
-    e.stopPropagation();
-  }
-},true);
-$("#photoViewer").addEventListener("contextmenu",e=>{e.preventDefault();exportWatermarkedPhoto();});
-document.addEventListener("dragstart",e=>{
-  if(e.target.closest(".gallery-photo, .photo-bubble, #profileAvatar"))e.preventDefault();
-},true);
+$("#photoViewer").addEventListener("contextmenu",e=>{e.preventDefault();if(Number.isInteger(currentViewerPhotoIndex))exportWatermarkedPhoto();});
+$("#photoViewer").addEventListener("dragstart",e=>e.preventDefault());
 $("#photoViewer").addEventListener("click",e=>{if(e.target.id==="photoViewer")closePhoto();});
 $("#paymentClose").addEventListener("click",closePaymentOverlay);
 $("#paymentLayer").addEventListener("click",e=>{if(e.target.id==="paymentLayer")closePaymentOverlay();});
