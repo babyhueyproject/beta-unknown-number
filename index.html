@@ -53,9 +53,6 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9d7ff;outline-offse
 .photo-viewer img.locked-preview{filter:blur(18px) brightness(.72);user-select:none;-webkit-user-drag:none}
 .photo-viewer button{position:absolute;top:18px;right:18px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:white;font-size:22px}
 .photo-viewer .viewer-stamp{display:none}
-.viewer-actions{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:8px;width:max-content;max-width:calc(100% - 24px)}
-.viewer-actions button{position:static;transform:none;width:auto!important;height:42px;padding:0 14px;border-radius:22px!important;font-size:11px!important;white-space:nowrap}
-.viewer-save{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;right:auto;top:auto;transform:translateX(-50%);width:auto!important;height:42px;padding:0 18px;border-radius:22px!important;font-size:12px!important;white-space:nowrap}
 .avatar{cursor:pointer}
 .rowmsg.photo .bubble{padding:7px;background:rgba(218,235,255,.12);max-width:230px}
 .photo-bubble{display:block;width:100%;height:auto;max-height:420px;user-select:none;-webkit-user-drag:none;object-fit:contain;object-position:center;border-radius:14px;cursor:pointer}
@@ -532,7 +529,6 @@ button svg{
     <button id="closeViewer" aria-label="Tutup"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button>
     <img id="viewerImage" alt="Foto Raina">
     
-    <div class="viewer-stamp" id="viewerStamp"></div>
   </div>
 
   <section class="payment-layer" id="paymentLayer" role="dialog" aria-modal="true" aria-labelledby="paymentTitle">

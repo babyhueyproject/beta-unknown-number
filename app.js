@@ -389,10 +389,27 @@ async function makeWatermarkedPhotoData(index){
   const blob=await response.blob();const bitmap=await createImageBitmap(blob);
   const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
   const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);
-  const size=Math.max(22,Math.round(canvas.width*.043));ctx.save();ctx.translate(canvas.width*.055,canvas.height*.91);ctx.rotate(-.055);
-  ctx.font=`italic ${size}px \"Comic Sans MS\", \"Segoe Print\", cursive`;
-  ctx.lineWidth=Math.max(1.2,size*.055);ctx.strokeStyle="rgba(65,18,47,.42)";ctx.fillStyle="#ff78b7";ctx.shadowColor="rgba(0,0,0,.42)";ctx.shadowBlur=size*.18;
-  ctx.strokeText("IG @hanya.raina",0,0);ctx.fillText("IG @hanya.raina",0,0);ctx.restore();
+  const size=Math.max(24,Math.round(canvas.width*.046));
+  const watermark="IG @hanya.raina";
+  ctx.save();
+  ctx.translate(canvas.width*.055,canvas.height*.91);
+  ctx.rotate(-.045);
+  ctx.font=`800 ${size}px "Comic Sans MS", "Segoe Print", "Bradley Hand", cursive`;
+  ctx.fillStyle="#ff5ca8";
+  ctx.textBaseline="alphabetic";
+  // Tiny glyph variations create an organic marker-written feel.
+  let cursor=0;
+  [...watermark].forEach((char,i)=>{
+    const wobble=Math.sin(i*1.73)*size*.035;
+    const tilt=Math.cos(i*1.19)*.035;
+    ctx.save();
+    ctx.translate(cursor,wobble);
+    ctx.rotate(tilt);
+    ctx.fillText(char,0,0);
+    ctx.restore();
+    cursor+=ctx.measureText(char).width+(char===" "?size*.12:size*.012);
+  });
+  ctx.restore();
   return canvas.toDataURL("image/jpeg",.94);
 }
 async function openWatermarkedPhotoTab(){
