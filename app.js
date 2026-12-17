@@ -168,7 +168,7 @@ const sentPhotoIndices=[];
 // Monetization access is intentionally session-only and never added to the story save.
 const paymentSessionUnlocks=new Set();
 // Cloudflare Worker endpoint. Set this to the deployed Worker URL.
-const PAYMENT_WORKER_URL="https://salah-sambung-payment.babyhueysend.workers.dev";
+const PAYMENT_WORKER_URL="https://salah-sambung-payment.babyhuesend.workers.dev";
 const PAYMENT_SESSION_ID=(()=>{try{return crypto.randomUUID();}catch(e){return "ss-"+Date.now()+"-"+Math.random().toString(36).slice(2);}})();
 let pendingPaymentItem=null;
 let currentViewerPhotoIndex=null;
@@ -331,7 +331,11 @@ function closeProfile(){
   if(homeName)homeName.textContent="Nomor tidak dikenal";
   $("#presence").textContent="Anda telah diblokir";
 }
-const REGULAR_PHOTO_PRICES=[1667,1667,1667,1667,1667,1667,1666,1666,1666];
+// Harga tiap foto reguler dibuat unik sebagai pembeda nominal transaksi.
+// Urutan mengikuti CHARACTER_PHOTOS: 01_sore sampai 09_pagi.
+// Foto yang tampil lebih revealing mendapat nominal lebih tinggi.
+// Total seluruh 9 foto reguler tetap Rp15.000.
+const REGULAR_PHOTO_PRICES=[1234,1987,1876,1456,1567,1765,1988,1999,1128];
 function paymentFormatRupiah(value){return "Rp"+Number(value).toLocaleString("id-ID");}
 function getOwnedPhotoIndices(){const owned=new Set([...sentPhotoIndices,...paymentSessionUnlocks]);if(!paymentSessionUnlocks.has(SPECIAL_PHOTO_INDEX))owned.delete(SPECIAL_PHOTO_INDEX);return owned;}
 function getMissingRegularPhotoIndices(){const owned=getOwnedPhotoIndices();return CHARACTER_PHOTOS.map((_,i)=>i).filter(i=>i!==SPECIAL_PHOTO_INDEX&&!owned.has(i));}
@@ -346,13 +350,10 @@ function openPaymentOverlay(item){
   $("#paymentCheckButton").disabled=true;layer.classList.add("active");
 }
 function closePaymentOverlay(){
-  const closedItem=pendingPaymentItem;
+  // Tutup pembayaran selalu kembali ke tampilan yang berada di belakangnya.
+  // Jika pemain membatalkan Special Moment dari galeri, tetap tampilkan galeri;
+  // jangan membuka Photo Viewer untuk foto yang belum dibeli.
   const layer=$("#paymentLayer");if(layer)layer.classList.remove("active");pendingPaymentItem=null;
-  if(closedItem?.kind==="special"&&!paymentSessionUnlocks.has(SPECIAL_PHOTO_INDEX)){
-    currentViewerPhotoIndex=SPECIAL_PHOTO_INDEX;
-    const preview=$("#viewerImage");preview.src=CHARACTER_PHOTOS[SPECIAL_PHOTO_INDEX];preview.classList.add("locked-preview");
-    $("#photoViewer").classList.add("active");
-  }
 }
 function requestRegularPhotoPurchase(photoIndex){if(!Number.isInteger(photoIndex))return;const missing=getMissingRegularPhotoIndices();if(!missing.includes(photoIndex))return;openPaymentOverlay({kind:"regular",photoIndex,photoId:CHARACTER_PHOTOS[photoIndex].split("/").pop().replace(/\.[^.]+$/, ""),price:REGULAR_PHOTO_PRICES[photoIndex]||1666});}
 function requestSpecialPhotoPurchase(){if(paymentSessionUnlocks.has(SPECIAL_PHOTO_INDEX)){showPhoto(SPECIAL_PHOTO_INDEX);return;}openPaymentOverlay({kind:"special",photoIndex:SPECIAL_PHOTO_INDEX,photoId:"99_special-moment",price:15000});}
