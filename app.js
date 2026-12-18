@@ -105,6 +105,22 @@ const rules=[
 ];
 const stop=new Set("aku kamu dia mereka kita kami ini itu dan atau yang di ke dari untuk dengan kalau ketika karena tapi jadi aja ya sih deh dong kan kok apa siapa bagaimana kenapa dimana kapan pernah sedang lagi sudah belum masih bukan tidak iya nggak enggak ga nya tuh lah pun".split(" "));
 function norm(s){return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}\s'-]/gu," ").replace(/\s+/g," ").trim();}
+// Baca kamus singkatan dari bank.json untuk pemahaman semantik dan pembelajaran.
+// Teks asli pemain tetap dipakai untuk ditampilkan di chat; entri ambigu seperti "p" tidak diperluas otomatis.
+const chatAbbreviations=slangLexicon.chatAbbreviations||{};
+function expandChatAbbreviations(value){
+  let expanded=norm(value);
+  const entries=Object.entries(chatAbbreviations)
+    .filter(([short,meaning])=>short.trim()!=="p"&&typeof meaning==="string"&&meaning.trim())
+    .sort((a,b)=>b[0].length-a[0].length);
+  for(const [short,meaning] of entries){
+    const key=norm(short);
+    if(!key)continue;
+    const escaped=key.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\s+/g,"\\s+");
+    expanded=expanded.replace(new RegExp("(^|\\s)"+escaped+"(?=$|\\s)","g"),(_,prefix)=>prefix+" "+norm(meaning));
+  }
+  return expanded.replace(/\s+/g," ").trim();
+}
 function tokens(s){return norm(s).split(" ").filter(w=>w.length>2&&!stop.has(w));}
 function pick(arr,key){let fresh=arr.filter(x=>!state.recent.includes(key+"|"+x));let v=(fresh.length?fresh:arr)[Math.floor(Math.random()*(fresh.length?fresh:arr).length)];state.recent.push(key+"|"+v);if(state.recent.length>30)state.recent.shift();return v;}
 function topicsFor(ws){return Object.entries(story.topics).filter(([k,t])=>ws.some(w=>t.w.includes(w))).map(([k])=>k);}
@@ -599,7 +615,8 @@ function responseBankFallback(){
 }
 
 function respondCore(text){
-  const n=norm(text);
+  const semanticText=expandChatAbbreviations(text);
+  const n=semanticText;
   if(!n)return "Pesanmu kosong. Mau coba kirim lagi?";
   if(blocked)return "Pesan tidak terkirim.";
   const rudePattern=/\b(anjing|asu|bangsat|bajingan|kampret|jancuk|jancok|goblok|tolol|bego|idiot|kontol|memek|ngentot|fuck|fucking|shit|bitch|asshole|tai|monyet)\b/i;
@@ -615,7 +632,7 @@ function respondCore(text){
   // Setelah teguran pertama atau kedua, pesan non-kasar kembali mengikuti
   // jalur percakapan normal. rudeCount tetap tersimpan dan hanya bertambah
   // ketika rudePattern mendeteksi pesan kasar berikutnya.
-  const {ws,topics}=learn(text);
+  const {ws,topics}=learn(semanticText);
   const nameSafetyKey="ss_name_safety_v1";
   const nameStopWords = new Set((slangLexicon.nameSafety?.neverTreatAsName||[]).map(word=>norm(word)));
   const commonNonNames = [
