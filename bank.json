@@ -1682,9 +1682,18 @@
         "pagi",
         "siang",
         "sore",
-        "malam"
+        "malam",
+        "pap",
+        "pp",
+        "foto",
+        "gambar",
+        "selfie",
+        "nama",
+        "chat",
+        "test",
+        "tes"
       ],
-      "note": "Daftar kata yang tidak boleh dianggap sebagai nama pemain. Daftar ini dapat diedit langsung oleh pengelola di bank.json. Kata yang tidak ada di daftar masih dapat dikenali sebagai nama melalui pola perkenalan atau deteksi satu kata pada awal permainan."
+      "note": "Nama pemain hanya dikenali dari frasa perkenalan eksplisit seperti 'nama aku ...', 'namaku ...', 'aku bernama ...', atau 'panggil aku ...'. Kata tunggal, sapaan, respons umum, dan kata yang tercantum di neverTreatAsName tidak pernah dianggap nama."
     }
   },
   "timeContextPolicy": {

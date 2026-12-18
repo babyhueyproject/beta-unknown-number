@@ -113,7 +113,6 @@ function learn(text){
   ws.forEach(w=>state.words.set(w,(state.words.get(w)||0)+1));
   ws.forEach((a,i)=>{if(!state.links.has(a))state.links.set(a,new Map());for(let j=Math.max(0,i-3);j<=Math.min(ws.length-1,i+3);j++){if(i!==j){let m=state.links.get(a),b=ws[j];m.set(b,(m.get(b)||0)+1);}}});
   topics.forEach(t=>state.topics.set(t,(state.topics.get(t)||0)+1));
-  if(/\b(nama aku|namaku|aku bernama|panggil aku)\b/.test(norm(text))){let m=text.match(/(?:nama aku|namaku|aku bernama|panggil aku)\s+([A-Za-zÀ-ÿ'-]+)/i);if(m)state.playerName=m[1];}
   if(text.length>12)state.relationshipScore++;
   if(/\?/.test(text))state.relationshipScore++;
   if(text.length>35)state.comfort++;
@@ -618,17 +617,13 @@ function respondCore(text){
   const nameStopWords = new Set((slangLexicon.nameSafety?.neverTreatAsName||[]).map(word=>norm(word)));
   (slangLexicon.nameSafety?.neverTreatAsName||[]).forEach(word=>nameStopWords.add(norm(word)));
   const nameCandidates = [];
-  const namePattern = /(?:nama aku|nama saya|namaku|nam saya|aku bernama|saya bernama|panggil aku|panggil saya|gue namanya|gw namanya|aku namanya|saya namanya|\baku|\bsaya|\bgue|\bgua|\bgw)\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]{1,})/gi;
+  // Hanya frasa perkenalan eksplisit yang boleh menetapkan nama pemain.
+  // Kata tunggal seperti "Hai", "Oke", "PAP", atau respons biasa tidak pernah dianggap nama.
+  const namePattern = /(?:nama aku|nama saya|namaku|nam saya|aku bernama|saya bernama|panggil aku|panggil saya|gue namanya|gw namanya|aku namanya|saya namanya)\\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]{1,})/gi;
   let nameHit;
   while((nameHit=namePattern.exec(text))!==null){
-    const candidate=nameHit[1];
-    if(!nameStopWords.has(norm(candidate)))nameCandidates.push(candidate);
-  }
-  if(!state.playerName && state.turn<=4){
-    // Satu kata berdiri sendiri hanya dianggap nama jika bukan sapaan atau respons umum.
-    // Kata ambigu seperti "Hai", "Halo", "Iya", dan "Oke" tidak boleh mengubah identitas pemain.
-    const standalone=text.trim().match(/^([A-ZÀ-Ý][a-zà-ÿ'-]{2,})[.! ]*$/);
-    if(standalone && !nameStopWords.has(norm(standalone[1])))nameCandidates.push(standalone[1]);
+    const candidate=nameHit[1].replace(/[.!?,;:]+$/,"");
+    if(candidate.length>=2 && !nameStopWords.has(norm(candidate)))nameCandidates.push(candidate);
   }
   const nameMatch=nameCandidates.length? [null,nameCandidates[nameCandidates.length-1]]:null;
   if(!characterNamed && nameMatch){
@@ -1388,14 +1383,39 @@ if(unlockAudio()){
 }
 const restoredGame=restoreGame();
 setInterval(()=>{if(chatOpened&&!blocked){syncLoveActivity();updateContactIdentity();saveGame();}},30000);
-setTimeout(()=>{
-  if(!chatOpened)enterChat();
-  if(hasAgeConsent()){
-    showScreen("conversation");
-  }else{
-    showAgeGate();
-  }
-},2400);
+
+// How to Play hanya tampil pada kunjungan pertama. Persetujuan disimpan di localStorage.
+// Setelah panduan ditutup, splash berjalan seperti sebelumnya lalu Age Gate tetap diperiksa.
+const HOW_TO_PLAY_KEY="ss_how_to_play_seen_v1";
+function hasSeenHowToPlay(){
+  try{return localStorage.getItem(HOW_TO_PLAY_KEY)==="yes";}catch(e){return false;}
+}
+function startSplashSequence(){
+  setTimeout(()=>{
+    if(!chatOpened)enterChat();
+    if(hasAgeConsent()){
+      showScreen("conversation");
+    }else{
+      showAgeGate();
+    }
+  },2400);
+}
+const howToLayer=$("#howToLayer");
+const howToAgree=$("#howToAgree");
+const howToStart=$("#howToStart");
+if(hasSeenHowToPlay()){
+  howToLayer.hidden=true;
+  startSplashSequence();
+}else{
+  howToLayer.hidden=false;
+  howToAgree.addEventListener("change",()=>{howToStart.disabled=!howToAgree.checked;});
+  howToStart.addEventListener("click",()=>{
+    if(!howToAgree.checked)return;
+    try{localStorage.setItem(HOW_TO_PLAY_KEY,"yes");}catch(e){}
+    howToLayer.hidden=true;
+    startSplashSequence();
+  });
+}
 
 $("#chatForm").addEventListener("submit",e=>{
   e.preventDefault();armAudioUnlock();
