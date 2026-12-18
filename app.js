@@ -79,7 +79,7 @@ const CHARACTER_AVATAR="assets/photos/00_profile.jpg";
 const CHARACTER_AVATAR_FULL="assets/photos/00_profile_full.jpg";
 const SAVE_KEY="salahSambungGameSave_v1";
 const state={turn:0,words:new Map(),links:new Map(),topics:new Map(),recent:[],lastTopic:"",mood:"neutral",chemistry:0,trust:0,comfort:0,relationshipScore:0,relationshipStartedAt:0,relationshipActiveMs:0,lastPlayerActivityAt:0,relationshipLastSyncAt:0,stage:0,playerName:"",playerProfile:{hobby:"",music:"",food:"",film:"",routine:""},profileAsked:new Set(),lastProfileQuestion:"",revealed:new Set()};
-const bankData=await (await fetch("bank.json?v=0.8.17-howtoplay")).json();
+const bankData=await (await fetch("bank.json?v=0.8.18-chat-abbreviations")).json();
 const CHARACTER_PHOTOS=(bankData.photoFiles||[]).map(name=>"assets/photos/"+name); const SPECIAL_PHOTO_INDEX=CHARACTER_PHOTOS.length-1;
 const photoStamps=[];
 const PHOTO_CAPTIONS=bankData.photoCaptions||[];
@@ -105,27 +105,30 @@ const rules=[
 ];
 const stop=new Set("aku kamu dia mereka kita kami ini itu dan atau yang di ke dari untuk dengan kalau ketika karena tapi jadi aja ya sih deh dong kan kok apa siapa bagaimana kenapa dimana kapan pernah sedang lagi sudah belum masih bukan tidak iya nggak enggak ga nya tuh lah pun".split(" "));
 function norm(s){return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}\s'-]/gu," ").replace(/\s+/g," ").trim();}
-// Baca kamus singkatan dari bank.json untuk pemahaman semantik dan pembelajaran.
-// Teks asli pemain tetap dipakai untuk ditampilkan di chat; entri ambigu seperti "p" tidak diperluas otomatis.
-const chatAbbreviations=slangLexicon.chatAbbreviations||{};
-function expandChatAbbreviations(value){
-  let expanded=norm(value);
-  const entries=Object.entries(chatAbbreviations)
-    .filter(([short,meaning])=>short.trim()!=="p"&&typeof meaning==="string"&&meaning.trim())
-    .sort((a,b)=>b[0].length-a[0].length);
-  for(const [short,meaning] of entries){
-    const key=norm(short);
+// Pahami singkatan dari bank.json tanpa mengubah teks asli yang tampil di chat.
+// Makna ditambahkan sebagai konteks analisis; kata asli tetap dipertahankan.
+const chatAbbreviationEntries=Object.entries(slangLexicon?.chatAbbreviations||{})
+  .filter(([term,meaning])=>term && meaning && term !== "p" && !/^kosakata percakapan level\s+/i.test(String(meaning)))
+  .sort((a,b)=>b[0].length-a[0].length);
+function understandText(s){
+  const original=norm(String(s||""));
+  if(!original || !chatAbbreviationEntries.length)return original;
+  const meanings=[];
+  for(const [term,meaning] of chatAbbreviationEntries){
+    const key=norm(term);
     if(!key)continue;
+    // Cocokkan sebagai frasa utuh agar singkatan tidak memicu bagian dari kata lain.
     const escaped=key.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\s+/g,"\\s+");
-    expanded=expanded.replace(new RegExp("(^|\\s)"+escaped+"(?=$|\\s)","g"),(_,prefix)=>prefix+" "+norm(meaning));
+    const re=new RegExp("(^|\\s)"+escaped+"(?=$|\\s)","i");
+    if(re.test(original))meanings.push(String(meaning));
   }
-  return expanded.replace(/\s+/g," ").trim();
+  return meanings.length?norm(original+" "+meanings.join(" ")):original;
 }
 function tokens(s){return norm(s).split(" ").filter(w=>w.length>2&&!stop.has(w));}
 function pick(arr,key){let fresh=arr.filter(x=>!state.recent.includes(key+"|"+x));let v=(fresh.length?fresh:arr)[Math.floor(Math.random()*(fresh.length?fresh:arr).length)];state.recent.push(key+"|"+v);if(state.recent.length>30)state.recent.shift();return v;}
 function topicsFor(ws){return Object.entries(story.topics).filter(([k,t])=>ws.some(w=>t.w.includes(w))).map(([k])=>k);}
 function learn(text){
-  const ws=tokens(text),topics=topicsFor(ws);state.turn++;
+  const ws=tokens(understandText(text)),topics=topicsFor(ws);state.turn++;
   ws.forEach(w=>state.words.set(w,(state.words.get(w)||0)+1));
   ws.forEach((a,i)=>{if(!state.links.has(a))state.links.set(a,new Map());for(let j=Math.max(0,i-3);j<=Math.min(ws.length-1,i+3);j++){if(i!==j){let m=state.links.get(a),b=ws[j];m.set(b,(m.get(b)||0)+1);}}});
   topics.forEach(t=>state.topics.set(t,(state.topics.get(t)||0)+1));
@@ -134,11 +137,11 @@ function learn(text){
   if(text.length>12)state.relationshipScore++;
   if(/\?/.test(text))state.relationshipScore++;
   if(text.length>35)state.comfort++;
-  if(/\b(aku|saya|gue|gua)\b/.test(norm(text))&&text.length>35){state.trust++;state.relationshipScore++;}
+  if(/\b(aku|saya|gue|gua)\b/.test(understandText(text))&&text.length>35){state.trust++;state.relationshipScore++;}
   if(topics.length){state.chemistry++;state.relationshipScore++;}
-  if(/\b(sedih|kecewa|takut|cemas|capek|lelah|kesepian|sendiri|rindu|kangen|curhat|jujur)\b/.test(norm(text)))state.relationshipScore+=2;
-  if(/\b(sedih|kecewa|takut|cemas|capek|lelah|kesepian|sendiri|rindu|kangen)\b/.test(norm(text)))state.mood="vulnerable";
-  else if(/\b(haha|wkwk|lucu|seru)\b/.test(norm(text)))state.mood="playful";
+  if(/\b(sedih|kecewa|takut|cemas|capek|lelah|kesepian|sendiri|rindu|kangen|curhat|jujur)\b/.test(understandText(text)))state.relationshipScore+=2;
+  if(/\b(sedih|kecewa|takut|cemas|capek|lelah|kesepian|sendiri|rindu|kangen)\b/.test(understandText(text)))state.mood="vulnerable";
+  else if(/\b(haha|wkwk|lucu|seru|tertawa)\b/.test(understandText(text)))state.mood="playful";
   updateContactIdentity();
   return {ws,topics};
 }
@@ -615,8 +618,7 @@ function responseBankFallback(){
 }
 
 function respondCore(text){
-  const semanticText=expandChatAbbreviations(text);
-  const n=semanticText;
+  const n=understandText(text);
   if(!n)return "Pesanmu kosong. Mau coba kirim lagi?";
   if(blocked)return "Pesan tidak terkirim.";
   const rudePattern=/\b(anjing|asu|bangsat|bajingan|kampret|jancuk|jancok|goblok|tolol|bego|idiot|kontol|memek|ngentot|fuck|fucking|shit|bitch|asshole|tai|monyet)\b/i;
@@ -632,7 +634,7 @@ function respondCore(text){
   // Setelah teguran pertama atau kedua, pesan non-kasar kembali mengikuti
   // jalur percakapan normal. rudeCount tetap tersimpan dan hanya bertambah
   // ketika rudePattern mendeteksi pesan kasar berikutnya.
-  const {ws,topics}=learn(semanticText);
+  const {ws,topics}=learn(text);
   const nameSafetyKey="ss_name_safety_v1";
   const nameStopWords = new Set((slangLexicon.nameSafety?.neverTreatAsName||[]).map(word=>norm(word)));
   const commonNonNames = [
@@ -643,13 +645,67 @@ function respondCore(text){
     "sayang","cantik","ganteng","beb","bebeb","kak","bang","mas","mbak","bro","sis",
     "dong","deh","sih","nih","tuh","kok","lah","kan","aja","saja","juga","lagi","dulu","nanti",
     "suka","sayang","kangen","rindu","capek","lelah","sibuk","santai","tidur","bangun","kerja","kuliah",
-    "makan","minum","mandi","main","jalan","pergi","pulang","datang","lihat","dengar","tahu","tau",
+    "makan","minum","mandi","lapar","laper","main","jalan","pergi","pulang","datang","lihat","dengar","tahu","tau",
     "boleh","bisa","mau","ingin","pengen","pingin","harus","sedang","udah","sudah","belum","masih",
     "kenapa","mengapa","siapa","kapan","dimana","kemana","bagaimana","gimana","begini","begitu","gini","gitu",
     "aku","saya","gue","gua","gw","kamu","anda","lu","lo","dia","kita","kami","mereka",
     "namaku","nama","namanya","bernama","dipanggil","panggil","orang","teman","temen","anak",
     "akuya","akutu","akuuu","wkwkwk","hmm","hม","huh","oh","ohh","wow","yah","yahh"
   ];
+  // Kosakata umum tambahan: kata tunggal seperti ini bukan nama pemain.
+  // Dikelompokkan berdasarkan fungsi agar mudah dirawat dan diperluas.
+  const extraNonNames = `
+    ada adalah ialah yaitu yakni jadi menjadi punya memiliki terdapat bukan jangan tidak nggak enggak
+    banget bgt sangat amat terlalu cukup lumayan agak sedikit banyak semua seluruh setiap beberapa
+    aku kamu dia mereka kita kami kalian anda dirinya sendiri seseorang sesuatu siapa-siapa apapun apa
+    kenapa mengapa bagaimana gimana gmn kapan sejak sampai selama setelah sebelum ketika saat waktu
+    dimana di-mana kemana ke-mana dari mana darimana kesini kesana disini disana begini begitu gini gitu
+    begitulah kayak seperti macam jenis hal urusan masalah perkara bagian bagianya
+    mau ingin pengen pingin kepingin perlu butuh boleh bisa dapat mampu harus wajib jangan coba silakan
+    sedang tengah lagi masih sudah udah telah pernah belum bakal akan pasti mungkin barangkali kayaknya
+    rasanya sepertinya tampaknya ternyata rupanya memang emang tentu tentu saja pastinya biasanya
+    mungkinan seharusnya mestinya harusnya kayaknya kiranya agaknya
+    makan makanan minum minuman ngemil nyemil sarapan makan siang makan malam kenyang lapar laper haus
+    masak memasak pesan pesanan beli belanja bayar gratis mahal murah enak lezat pedas manis asin pahit
+    tidur tidur-tiduran tidurku bangun bangunin ngantuk ngantuknya mimpi istirahat rebahan mandi mandianku
+    kerja bekerja pekerjaan kantor rapat meeting lembur tugas tugasnya kuliah sekolah belajar belajaranku
+    kampus kelas dosen guru murid siswa mahasiswa ujian tugas rumah pulang pergi berangkat sampai datang
+    jalan berjalan jalan-jalan lari olahraga gym latihan main bermain nongkrong kumpul ketemu bertemu
+    duduk berdiri baring rebahan nonton menonton lihat melihat liat baca membaca tulis menulis dengar
+    denger mendengar dengerin bicara ngomong ngobrol chat chatting telepon telpon panggil kirim balas
+    jawab tanya bertanya cerita curhat bilang kasih beri ambil taruh simpan buka tutup cari ketemu
+    suka senang bahagia sedih kecewa marah kesal bete bosan bosen takut khawatir cemas capek cape lelah
+    sibuk santai tenang nyaman aman sehat sakit pusing bingung heran kaget malu salting gugup canggung
+    sendiri kesepian kesendirian rindu kangen sayang cinta cinta-cintaan perhatian peduli
+    pagi siang sore malam subuh dini hari tengah malam hari minggu senin selasa rabu kamis jumat sabtu
+    sekarang tadi kemarin besok lusa nanti barusan dahulu dulu awal akhir akhirnya sebentar sejenak
+    cepat lambat lama sebentar terus selalu sering jarang kadang kadang-kadang biasanya mendadak
+    rumah rumahku kamar dapur ruang ruang tamu kos kontrakan apartemen hotel jalan gang komplek
+    sini situ sana atas bawah depan belakang samping tengah luar dalam dekat jauh kanan kiri
+    hp handphone ponsel telepon nomor pesan aplikasi internet online offline sinyal baterai layar
+    foto gambar video musik lagu film serial series game gim buku berita informasi kabar
+    kopi teh air susu jus es nasi ayam ikan telur roti mie mi bakso soto sate bubur sayur buah
+    uang duit rupiah harga diskon promo kerjaan gaji bisnis usaha toko warung kantor
+    teman temen sahabat keluarga orang cowok cewek laki perempuan pria wanita anak bayi bapak ibu
+    kakak adik abang mas mbak bang kak bro sis om tante pak bu dek nak
+    halo hai hey helo hello hei assalamualaikum waalaikumsalam selamat salam permisi maaf sorry
+    iya ya yoi oke ok okay sip siap tentu benar betul setuju paham ngerti ngertilah
+    nggak gak ga enggak tidak kagak kagaklah bukan belum jangan ogah males malas
+    dong deh sih nih tuh kok kan lah mah tah dah aja saja juga lagi dulu nanti yaudah iyaudah
+    hehe haha hahaha hihi wkwk wkwkwk wk lol lmao ngakak ketawa lucu kocak receh hmm hm hmmm oh ohh
+    ah eh uh wah wow yah yahh waduh aduh astaga ampun buset anjir njir wih cie ih duh
+    makasih terima kasih trims thanks thankyou thank you sama-sama amin semoga mudah-mudahan
+    tolong bantu bantuan please plis coba mohon silahkan silakan monggo
+    mungkin kayaknya keknya kek gitu gini begini begitu begitulah gituan apaan apaan sih
+    laper lapar haus kenyang ngopi ngeteh ngemil masak masakan gorengan jajanan jajan
+    hujan panas dingin gerah mendung cerah angin banjir macet jalanan kendaraan motor mobil
+    kerjaan kegiatan aktivitas acara rencana jadwal janji agenda urusan kabar cerita pengalaman
+    bagus jelek keren mantap okeh sippp mantul parah gokil asik asyik seru menarik biasa
+    benar-benar bener beneran serius bercanda bohong jujur asli nyata mungkin
+    pertama kedua ketiga terakhir berikut lanjut selesai mulai mulaiin berhenti tunggu tungguan
+    satu dua tiga empat lima enam tujuh delapan sembilan sepuluh 1 2 3 4 5
+  `.trim().split(/\s+/);
+  extraNonNames.forEach(word=>nameStopWords.add(norm(word)));
   commonNonNames.forEach(word=>nameStopWords.add(norm(word)));
   let learnedNonNames = [];
   try {
