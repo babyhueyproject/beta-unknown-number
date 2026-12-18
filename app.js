@@ -638,7 +638,7 @@ function respondCore(text){
   const nameSafetyKey="ss_name_safety_v1";
   const nameStopWords = new Set((slangLexicon.nameSafety?.neverTreatAsName||[]).map(word=>norm(word)));
   const commonNonNames = [
-    "pap","p","hai","halo","hallo","hello","hey","heyy","hi","helo","hei","apa","apaan",
+    "pap","p","masa","kata","hai","halo","hallo","hello","hey","heyy","hi","helo","hei","apa","apaan",
     "iya","ya","yoi","oke","ok","okay","sip","siap","tentu","benar","betul","enggak","nggak","gak","ga","tidak",
     "wkwk","wk","haha","hahaha","hehe","hihi","lol","lucu","ngakak","amin","makasih","terima","kasih","thanks",
     "pagi","siang","sore","malam","subuh","assalamualaikum","permisi","maaf","sorry","tolong",
@@ -655,7 +655,7 @@ function respondCore(text){
   // Kosakata umum tambahan: kata tunggal seperti ini bukan nama pemain.
   // Dikelompokkan berdasarkan fungsi agar mudah dirawat dan diperluas.
   const extraNonNames = `
-    ada adalah ialah yaitu yakni jadi menjadi punya memiliki terdapat bukan jangan tidak nggak enggak
+    ada adalah ialah yaitu yakni jadi menjadi punya memiliki terdapat bukan jangan tidak nggak enggak masa kata
     banget bgt sangat amat terlalu cukup lumayan agak sedikit banyak semua seluruh setiap beberapa
     aku kamu dia mereka kita kami kalian anda dirinya sendiri seseorang sesuatu siapa-siapa apapun apa
     kenapa mengapa bagaimana gimana gmn kapan sejak sampai selama setelah sebelum ketika saat waktu
