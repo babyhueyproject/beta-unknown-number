@@ -705,6 +705,40 @@ function respondCore(text){
     pertama kedua ketiga terakhir berikut lanjut selesai mulai mulaiin berhenti tunggu tungguan
     satu dua tiga empat lima enam tujuh delapan sembilan sepuluh 1 2 3 4 5
   `.trim().split(/\s+/);
+  // Tambahan kosakata umum yang sering muncul sebagai pesan tunggal, bukan nama orang.
+  const everydayNonNames = `
+    biji bijinya biji-bijian benih bibit kulit daging tulang darah rambut kepala wajah mata hidung mulut
+    tangan kaki jari perut punggung leher bahu dada pinggang lutut siku telinga gigi lidah tenggorokan
+    badan tubuh organ kuku telapak pipi dagu alis bulu kumis jenggot
+    benda barang barangnya sesuatu apapun apalah apaan hal-hal barangsiapa
+    sendok garpu piring gelas mangkok mangkuk botol kaleng plastik kertas kardus kain baju celana
+    sepatu sandal tas dompet kunci pintu jendela meja kursi lemari kasur bantal selimut lampu kipas
+    nasi lauk sayur sambal cabai cabe bawang tomat kentang wortel kol kangkung bayam tahu tempe
+    telur ayam bebek sapi kambing ikan udang cumi kerang kepiting seafood buah apel jeruk pisang mangga
+    semangka melon pepaya nanas anggur stroberi durian rambutan salak manggis kelapa alpukat
+    roti mie mi pasta bubur sereal jagung kacang kedelai beras tepung gula garam lada merica minyak
+    air es kopi teh susu cokelat coklat keju mentega margarin madu sirup saus kecap
+    nasi goreng mie goreng mie ayam bakso soto rawon rendang sate gado-gado ketoprak pecel
+    lapar laper kelaparan haus dahaga kenyang eneg mual muntah pusing pening demam flu batuk pilek
+    panas dingin sakit sehat lemas lelah capek cape letih pegal linu gatal perih nyeri
+    lapar banget haus banget ngantuk ngantukan tidur pulas mimpi bangun kesiangan
+    kerjaan tugas PR pekerjaan aktivitas kegiatan rutinitas jadwal acara agenda rencana target tujuan
+    rumah kos kontrakan kamar dapur kamar mandi toilet wc ruang tamu halaman teras atap lantai tembok
+    sekolah kampus universitas kelas ruang kelas perpustakaan kantin kantor toko warung pasar mall
+    jalan gang ganggang trotoar halte stasiun terminal bandara pelabuhan parkiran jembatan
+    motor mobil sepeda bus kereta pesawat kapal ojek taksi angkot truk bajaj kendaraan bensin oli
+    uang duit saldo rekening transfer tunai cash harga biaya ongkos tagihan cicilan diskon gratis mahal murah
+    pagi siang sore malam dinihari subuh tengah malam tengah hari senja fajar petang hari tanggal bulan tahun
+    detik menit jam minggu bulan tahun kemarin besok lusa tadi barusan nanti sekarang dahulu kelak
+    sini situ sana mana kemana dimana darimana kesini kesana atas bawah depan belakang samping tengah
+    bagus jelek buruk baik benar salah keliru cocok pas sesuai aneh lucu kocak keren mantap hebat
+    mungkin kayaknya sepertinya ternyata memang emang tentu pasti jelas tentu saja
+    iya ya nggak enggak tidak bukan belum sudah udah masih sedang lagi pernah jangan boleh bisa mau
+    apa siapa kapan kenapa mengapa bagaimana gimana berapa dimana kemana yang siapa-siapa
+    tolong bantu makasih terima kasih maaf permisi halo hai hey dadah bye sampai jumpa
+    wkwk haha hehe hihi hmm oh ah eh uh wah aduh waduh astaga ampun anjir njir
+    `;
+  everydayNonNames.trim().split(/\s+/).forEach(word=>nameStopWords.add(norm(word)));
   extraNonNames.forEach(word=>nameStopWords.add(norm(word)));
   commonNonNames.forEach(word=>nameStopWords.add(norm(word)));
   let learnedNonNames = [];
