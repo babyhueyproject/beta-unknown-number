@@ -79,7 +79,7 @@ const CHARACTER_AVATAR="assets/photos/00_profile.jpg";
 const CHARACTER_AVATAR_FULL="assets/photos/00_profile_full.jpg";
 const SAVE_KEY="salahSambungGameSave_v1";
 const state={turn:0,words:new Map(),links:new Map(),topics:new Map(),recent:[],lastTopic:"",mood:"neutral",chemistry:0,trust:0,comfort:0,relationshipScore:0,relationshipStartedAt:0,relationshipActiveMs:0,lastPlayerActivityAt:0,relationshipLastSyncAt:0,stage:0,playerName:"",playerProfile:{hobby:"",music:"",food:"",film:"",routine:""},profileAsked:new Set(),lastProfileQuestion:"",revealed:new Set()};
-const bankData=await (await fetch("bank.json?v=0.8.15")).json();
+const bankData=await (await fetch("bank.json?v=0.8.17-howtoplay")).json();
 const CHARACTER_PHOTOS=(bankData.photoFiles||[]).map(name=>"assets/photos/"+name); const SPECIAL_PHOTO_INDEX=CHARACTER_PHOTOS.length-1;
 const photoStamps=[];
 const PHOTO_CAPTIONS=bankData.photoCaptions||[];
@@ -113,6 +113,8 @@ function learn(text){
   ws.forEach(w=>state.words.set(w,(state.words.get(w)||0)+1));
   ws.forEach((a,i)=>{if(!state.links.has(a))state.links.set(a,new Map());for(let j=Math.max(0,i-3);j<=Math.min(ws.length-1,i+3);j++){if(i!==j){let m=state.links.get(a),b=ws[j];m.set(b,(m.get(b)||0)+1);}}});
   topics.forEach(t=>state.topics.set(t,(state.topics.get(t)||0)+1));
+  // Nama pemain hanya ditetapkan oleh detektor nama tervalidasi di respondCore().
+  // Generic word learning tidak boleh mengubah identitas pemain.
   if(text.length>12)state.relationshipScore++;
   if(/\?/.test(text))state.relationshipScore++;
   if(text.length>35)state.comfort++;
@@ -614,18 +616,71 @@ function respondCore(text){
   // jalur percakapan normal. rudeCount tetap tersimpan dan hanya bertambah
   // ketika rudePattern mendeteksi pesan kasar berikutnya.
   const {ws,topics}=learn(text);
+  const nameSafetyKey="ss_name_safety_v1";
   const nameStopWords = new Set((slangLexicon.nameSafety?.neverTreatAsName||[]).map(word=>norm(word)));
-  (slangLexicon.nameSafety?.neverTreatAsName||[]).forEach(word=>nameStopWords.add(norm(word)));
+  const commonNonNames = [
+    "pap","p","hai","halo","hallo","hello","hey","heyy","hi","helo","hei","apa","apaan",
+    "iya","ya","yoi","oke","ok","okay","sip","siap","tentu","benar","betul","enggak","nggak","gak","ga","tidak",
+    "wkwk","wk","haha","hahaha","hehe","hihi","lol","lucu","ngakak","amin","makasih","terima","kasih","thanks",
+    "pagi","siang","sore","malam","subuh","assalamualaikum","permisi","maaf","sorry","tolong",
+    "sayang","cantik","ganteng","beb","bebeb","kak","bang","mas","mbak","bro","sis",
+    "dong","deh","sih","nih","tuh","kok","lah","kan","aja","saja","juga","lagi","dulu","nanti",
+    "suka","sayang","kangen","rindu","capek","lelah","sibuk","santai","tidur","bangun","kerja","kuliah",
+    "makan","minum","mandi","main","jalan","pergi","pulang","datang","lihat","dengar","tahu","tau",
+    "boleh","bisa","mau","ingin","pengen","pingin","harus","sedang","udah","sudah","belum","masih",
+    "kenapa","mengapa","siapa","kapan","dimana","kemana","bagaimana","gimana","begini","begitu","gini","gitu",
+    "aku","saya","gue","gua","gw","kamu","anda","lu","lo","dia","kita","kami","mereka",
+    "namaku","nama","namanya","bernama","dipanggil","panggil","orang","teman","temen","anak",
+    "akuya","akutu","akuuu","wkwkwk","hmm","hม","huh","oh","ohh","wow","yah","yahh"
+  ];
+  commonNonNames.forEach(word=>nameStopWords.add(norm(word)));
+  let learnedNonNames = [];
+  try {
+    const savedNames = JSON.parse(localStorage.getItem(nameSafetyKey)||"{}");
+    learnedNonNames = Array.isArray(savedNames.learnedNonNames) ? savedNames.learnedNonNames : [];
+  } catch(e) {}
+  learnedNonNames.forEach(word=>nameStopWords.add(norm(word)));
+
   const nameCandidates = [];
-  // Hanya frasa perkenalan eksplisit yang boleh menetapkan nama pemain.
-  // Kata tunggal seperti "Hai", "Oke", "PAP", atau respons biasa tidak pernah dianggap nama.
-  const namePattern = /(?:nama aku|nama saya|namaku|nam saya|aku bernama|saya bernama|panggil aku|panggil saya|gue namanya|gw namanya|aku namanya|saya namanya)\\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]{1,})/gi;
+  const candidateIsValid = candidate => {
+    const cleaned=norm(candidate).replace(/^[^a-zÀ-ÿ]+|[^a-zÀ-ÿ'-]+$/gi,"");
+    if(cleaned.length<2 || nameStopWords.has(cleaned)) return false;
+    // Hindari mengambil kata setelah kata ganti yang sebenarnya merupakan kata kerja/sifat umum.
+    return /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]{1,}$/u.test(cleaned);
+  };
+  const namePattern = /(?:nama\s+aku|nama\s+saya|namaku|nam\s+saya|aku\s+bernama|saya\s+bernama|panggil\s+aku|panggil\s+saya|gue\s+namanya|gw\s+namanya|aku\s+namanya|saya\s+namanya|\baku|\bsaya|\bgue|\bgua|\bgw)\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]{1,})/gi;
   let nameHit;
   while((nameHit=namePattern.exec(text))!==null){
-    const candidate=nameHit[1].replace(/[.!?,;:]+$/,"");
-    if(candidate.length>=2 && !nameStopWords.has(norm(candidate)))nameCandidates.push(candidate);
+    if(candidateIsValid(nameHit[1])) nameCandidates.push(nameHit[1]);
   }
-  const nameMatch=nameCandidates.length? [null,nameCandidates[nameCandidates.length-1]]:null;
+
+  // Nama satu kata diterima hanya pada fase perkenalan awal dan bila bukan
+  // kata umum/sapaan/ekspresi yang sudah diketahui bukan nama.
+  if(!state.playerName && state.turn<=6){
+    const standalone=text.trim().match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]{1,})[.!? ]*$/u);
+    if(standalone && candidateIsValid(standalone[1])) nameCandidates.push(standalone[1]);
+  }
+
+  // Pelajari kosakata percakapan dari kalimat multi-kata yang bukan pola perkenalan.
+  // Ini membantu mencegah kata yang sering dipakai pemain dianggap nama di kemudian hari.
+  const isExplicitIntro = /(?:nama\s+(?:aku|saya)|namaku|nam\s+saya|(?:aku|saya)\s+bernama|panggil\s+(?:aku|saya)|(?:gue|gw|aku|saya)\s+namanya|^(?:aku|saya|gue|gua|gw)\s+[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]*$)/i.test(text.trim());
+  const isStandaloneCandidate = /^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]{1,})[.!? ]*$/u.test(text.trim());
+  if(!isExplicitIntro && !isStandaloneCandidate){
+    const rawWords=(String(text).match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]*/g)||[]);
+    const repeatedLowercaseWords=rawWords.filter(raw=>raw===raw.toLowerCase() && raw.length>=3 && !nameStopWords.has(norm(raw)));
+    const counts={};
+    repeatedLowercaseWords.forEach(word=>{counts[norm(word)]=(counts[norm(word)]||0)+1;});
+    Object.entries(counts).forEach(([word,count])=>{
+      if(count>=2 && !nameStopWords.has(word)){
+        learnedNonNames.push(word);
+        nameStopWords.add(word);
+      }
+    });
+    learnedNonNames=[...new Set(learnedNonNames)].slice(-500);
+    try{localStorage.setItem(nameSafetyKey,JSON.stringify({learnedNonNames}));}catch(e){}
+  }
+
+  const nameMatch=nameCandidates.length ? [null,nameCandidates[nameCandidates.length-1]] : null;
   if(!characterNamed && nameMatch){
     const playerName=nameMatch[1];
     revealCharacterProfile();
@@ -1372,49 +1427,44 @@ $("#ageYes").addEventListener("click",()=>{
   $("#ageGate").classList.remove("active");
   $("#ageDenied").classList.remove("active");
   showScreen("conversation");
+  enterChat();
   setTimeout(()=>$("#messageInput").focus(),100);
 });
 $("#ageNo").addEventListener("click",showAgeDenied);
 $("#openRainaChat").addEventListener("click",()=>{armAudioUnlock();if(hasAgeConsent())enterChat();else showAgeGate();});
-// Splash remains brief. Returning players with an age-confirmation cookie skip the gate.
-notificationPending=true;
-if(unlockAudio()){
-  notificationPending=false;notificationPlayed=true;playNotification();
-}
-const restoredGame=restoreGame();
-setInterval(()=>{if(chatOpened&&!blocked){syncLoveActivity();updateContactIdentity();saveGame();}},30000);
-
-// How to Play hanya tampil pada kunjungan pertama. Persetujuan disimpan di localStorage.
-// Setelah panduan ditutup, splash berjalan seperti sebelumnya lalu Age Gate tetap diperiksa.
+// First-visit player guide appears before the splash logo. Once accepted, it
+// is remembered on this browser; returning players proceed directly to splash.
 const HOW_TO_PLAY_KEY="ss_how_to_play_seen_v1";
 function hasSeenHowToPlay(){
   try{return localStorage.getItem(HOW_TO_PLAY_KEY)==="yes";}catch(e){return false;}
 }
-function startSplashSequence(){
+function beginSplashSequence(){
+  $("#howToPlay").classList.remove("active");
+  showScreen("splash");
+  notificationPending=true;
+  if(unlockAudio()){
+    notificationPending=false;notificationPlayed=true;playNotification();
+  }
   setTimeout(()=>{
-    if(!chatOpened)enterChat();
     if(hasAgeConsent()){
       showScreen("conversation");
+      enterChat();
     }else{
       showAgeGate();
     }
   },2400);
 }
-const howToLayer=$("#howToLayer");
-const howToAgree=$("#howToAgree");
-const howToStart=$("#howToStart");
+$("#howToPlayContinue").addEventListener("click",()=>{
+  try{localStorage.setItem(HOW_TO_PLAY_KEY,"yes");}catch(e){}
+  beginSplashSequence();
+});
+const restoredGame=restoreGame();
+setInterval(()=>{if(chatOpened&&!blocked){syncLoveActivity();updateContactIdentity();saveGame();}},30000);
 if(hasSeenHowToPlay()){
-  howToLayer.hidden=true;
-  startSplashSequence();
+  beginSplashSequence();
 }else{
-  howToLayer.hidden=false;
-  howToAgree.addEventListener("change",()=>{howToStart.disabled=!howToAgree.checked;});
-  howToStart.addEventListener("click",()=>{
-    if(!howToAgree.checked)return;
-    try{localStorage.setItem(HOW_TO_PLAY_KEY,"yes");}catch(e){}
-    howToLayer.hidden=true;
-    startSplashSequence();
-  });
+  $("#howToPlay").classList.add("active");
+  showScreen("splash");
 }
 
 $("#chatForm").addEventListener("submit",e=>{
