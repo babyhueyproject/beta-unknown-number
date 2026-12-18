@@ -244,18 +244,3 @@ Berisi file media yang dipanggil oleh game. Nama dan lokasi file harus sesuai de
 **Versi dokumentasi:** v0.8.14  
 **Proyek:** SALAH SAMBUNG — Baby Huey Project  
 **Jenis:** Interactive chat mystery game  
-
-
-## Payment Overlay Prototype (UI Stage)
-
-Payment overlay mengikuti pola Age Gate: latar game blur, satu panel pembayaran di atasnya, QRIS statis GoPay Merchant, nominal, dan input upload bukti. QRIS disalin byte-for-byte dari aset yang diberikan pengguna ke `assets/payment/gopay-qris-static.jpg`.
-
-Pada tahap ini tombol upload hanya menyiapkan file dan belum melakukan OCR atau unlock. Jangan deploy sebagai pembayaran produksi sampai OCR, verifikasi Worker, batas nominal, serta keamanan akses foto selesai diuji. Akses pembelian sesi akan disimpan terpisah dari save cerita.
-
-## Revisi 16 Desember 2026 — Special Moment, payment overlay, watermark
-- Special Moment tetap terkunci dan blur di chat serta galeri sampai status unlock sesi diberikan.
-- Mengetuk Special Moment yang terkunci membuka overlay pembayaran. Menutup pembayaran menampilkan preview yang tetap blur; menutup preview mengembalikan pemain ke chat dengan foto tetap blur.
-- Overlay pembayaran menggunakan `position: fixed`, memenuhi viewport, dan memiliki scroll internal agar latar blur tidak terpotong ketika konten QRIS lebih tinggi dari layar.
-- Foto yang diekspor atau dibuka melalui tombol viewer diberi watermark `IG @hanya.raina` berwarna pink bergaya tulisan tangan. Foto yang tampil di chat dan viewer tetap bersih.
-- Pembatasan menu konteks dan drag gambar hanya penghalang ringan di browser, bukan perlindungan screenshot OS. Perlindungan screenshot Android sesungguhnya memerlukan WebView native dengan `FLAG_SECURE`; lihat `ANDROID-SCREEN-PROTECTION.md`.
-- OCR dan verifikasi pembayaran belum diaktifkan pada revisi ini.
